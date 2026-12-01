@@ -30,6 +30,7 @@ sous CC BY-SA 4.0 (partage dans les mêmes conditions). Ces deux fichiers ne son
 et les crédits à Z-Anatomy et Alain Sorazu doivent être conservés partout où le projet est partagé.
 
 ## Sons
+Narration de la visite des poumons : fichiers générés avec la voix Windows « Microsoft Hortense » (`tools/narration/generer-narration.ps1`) ; droits de diffusion à vérifier, ou à remplacer par une voix de l'équipe.
 Aucun fichier audio : les sons sont synthétisés par code (Web Audio API, `src/core/AudioManager.mjs`).
 La voix des explications est la synthèse vocale du navigateur (Web Speech API, `src/core/Voice.mjs`).
 

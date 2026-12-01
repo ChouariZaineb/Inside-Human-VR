@@ -185,6 +185,21 @@
         "titre": "Mission réussie !",
         "texte": "Le sang a échangé son dioxyde de carbone contre de l'oxygène. Il est maintenant riche en oxygène. Le niveau du cerveau est débloqué."
       },
+      "apercu": {
+        "bouton": "Découvrir le système respiratoire",
+        "relecture": "Brouillons à faire relire par un enseignant de biologie avant la soutenance.",
+        "chapitres": [
+          { "id": "ensemble", "titre": "Les poumons dans le corps", "duree": 18, "texte": "Les poumons sont deux organes spongieux placés dans le thorax, de chaque côté du cœur. Ils apportent l'oxygène au sang et rejettent le dioxyde de carbone." },
+          { "id": "voies", "titre": "Le chemin de l'air", "duree": 18, "texte": "L'air traverse le nez ou la bouche, le pharynx et le larynx, puis descend dans la trachée." },
+          { "id": "bronches", "titre": "Bronches et bronchioles", "duree": 18, "texte": "La trachée se divise en deux bronches, qui se ramifient en bronchioles de plus en plus fines." },
+          { "id": "alveoles", "titre": "Les alvéoles", "duree": 20, "texte": "Chaque bronchiole se termine par des grappes de petits sacs, les alvéoles : plusieurs centaines de millions dans les deux poumons, pour une très grande surface d'échange." },
+          { "id": "echanges", "titre": "Les échanges gazeux", "duree": 22, "texte": "Par la paroi, l'oxygène passe de l'air au sang et le dioxyde de carbone du sang à l'air : c'est la diffusion." },
+          { "id": "hematie", "titre": "Le transport par les globules rouges", "duree": 18, "texte": "L'oxygène se fixe sur l'hémoglobine des globules rouges, qui le transportent." },
+          { "id": "circulation", "titre": "La circulation pulmonaire", "duree": 22, "texte": "Le sang pauvre en oxygène arrive du cœur par l'artère pulmonaire ; riche en oxygène, il revient par les veines pulmonaires, puis le cœur l'envoie dans tout le corps." },
+          { "id": "cellules", "titre": "Les échanges avec les cellules", "duree": 22, "texte": "Dans les organes, le sang cède l'oxygène aux cellules, qui l'utilisent pour produire de l'énergie, et récupère le dioxyde de carbone qu'elles rejettent." },
+          { "id": "ventilation", "titre": "La ventilation", "duree": 20, "texte": "Le diaphragme et les muscles entre les côtes agrandissent le thorax : l'air entre. En se relâchant, ils laissent l'air sortir." }
+        ]
+      },
       "notes": [
         "Dans les schémas, le sang pauvre en oxygène est coloré en bleu et le sang riche en oxygène en rouge. C'est une convention : en réalité, le sang est toujours rouge, plus sombre quand il manque d'oxygène."
       ],
