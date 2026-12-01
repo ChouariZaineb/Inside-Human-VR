@@ -18,6 +18,8 @@ export const AMBIANCES = {
   home:  { fog: 0x0a1030, density: 0.020, key: 0xffffff, keyI: 1.6, fill: 0x6a86ff, fillI: 1.0, glow: 0x4a6cff },
   heart: { fog: 0x2a0710, density: 0.045, key: 0xffd6d0, keyI: 1.8, fill: 0xff4a4a, fillI: 1.4, glow: 0xff3b3b },
   lungs: { fog: 0x2a1020, density: 0.035, key: 0xfff0f0, keyI: 1.8, fill: 0xff9aa8, fillI: 1.2, glow: 0xff8aa0 },
+  // Visite guidée : brouillard bleu nuit du thème (src/ui/theme.mjs) ; les lumières du thème font l'éclairage.
+  tour:  { fog: 0x050b1a, density: 0.018, key: 0xffffff, keyI: 0.3, fill: 0xffffff, fillI: 0.15, glow: 0x4fc3f7 },
   brain: { fog: 0x0a0a2e, density: 0.040, key: 0xdde4ff, keyI: 1.5, fill: 0x8a6bff, fillI: 1.6, glow: 0x9a7bff },
 };
 
@@ -51,6 +53,7 @@ export class Effects {
 
   /** Change d'ambiance (transition douce) ; `instant` pour appliquer sans transition. */
   setOrgan(id, instant = false) {
+    this.organ = AMBIANCES[id] ? id : 'home';
     this._target = AMBIANCES[id] ?? AMBIANCES.home;
     if (instant) this._apply(1);
   }

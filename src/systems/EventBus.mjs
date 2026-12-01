@@ -29,6 +29,14 @@ export const EVENTS = Object.freeze({
   LEVEL_COMPLETED: 'levelCompleted',
   /** Un objet 3D a été pointé et sélectionné (émis par Interaction.mjs). Données : { object } */
   OBJECT_SELECTED: 'objectSelected',
+  /** Clic sur les poumons ou sur « Découvrir le système respiratoire ». Données : { source } */
+  LUNGS_TOUR_REQUESTED: 'lungsTourRequested',
+  /** La visite guidée démarre. Données : { chapter, count } */
+  LUNGS_TOUR_STARTED: 'lungsTourStarted',
+  /** Changement de chapitre. Données : { chapter, id, titre } */
+  LUNGS_TOUR_STEP: 'lungsTourStep',
+  /** Fin de la visite (dernier chapitre ou sortie). Données : { reason: 'end'|'quit', gesture } */
+  LUNGS_TOUR_ENDED: 'lungsTourEnded',
 });
 
 export class EventBus {

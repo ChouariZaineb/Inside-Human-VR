@@ -66,6 +66,10 @@ export class Voice {
 
   stop() { if (this.supported) window.speechSynthesis.cancel(); }
 
+  /** Met la lecture en pause (visite guidée), puis la reprend où elle s'était arrêtée. */
+  pause() { if (this.supported) window.speechSynthesis.pause(); }
+  resume() { if (this.supported) window.speechSynthesis.resume(); }
+
   /** Lit l'introduction à chaque démarrage de niveau et l'explication de la réussite ; touche V = muet. */
   attach(levelProvider) {
     const bus = this.eventBus;

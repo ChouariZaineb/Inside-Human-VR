@@ -117,3 +117,31 @@ html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background:
 .dashboard-notion { margin: 8px 0 0; line-height: 1.5; font-size: .76rem; color: #89e0da; }
 .dashboard-note { margin: 12px 2px 0; font-size: .7rem; line-height: 1.5; color: #9eb5c5; }
 @media (max-width: 450px) { .dashboard-summary { grid-template-columns: 1fr; } }
+
+/* ---------- Visite guidée du système respiratoire (Yessmine) ---------- */
+.organ-card-tour { cursor: pointer; transition: border-color .15s, background .15s; }
+.organ-card-tour:hover { border-color: #4fc3f7; }
+.organ-preview { margin-left: auto; margin-right: 8px; min-height: 32px; padding: 0 12px; border: 1px solid #4fc3f7; border-radius: 9px; background: rgba(79, 195, 247, .14); color: #d8f3ff; font: inherit; font-size: .8rem; font-weight: 700; cursor: pointer; }
+.organ-preview:hover { background: rgba(79, 195, 247, .3); }
+.organ-preview:focus-visible { outline: 3px solid #ffffff; outline-offset: 2px; }
+.tour { position: fixed; z-index: 30; left: 50%; bottom: 16px; transform: translateX(-50%); width: min(880px, calc(100vw - 32px)); box-sizing: border-box; padding: 14px 18px 12px; border-radius: 16px; background: rgba(6, 18, 36, 0.9); border: 1px solid #4fc3f7; color: #e3f2fd; font: 15px/1.5 system-ui, "Segoe UI", Arial, sans-serif; box-shadow: 0 8px 30px rgba(0, 0, 0, 0.5); }
+.tour[hidden] { display: none; }
+.tour__chapters { display: flex; gap: 4px; margin: 0 0 10px; padding: 0; list-style: none; }
+.tour__chapters li { flex: 1; }
+.tour__chapters button { display: block; width: 100%; height: 8px; padding: 0; border: 0; border-radius: 4px; background: #24405e; cursor: pointer; }
+.tour__chapters button.is-done { background: #4f8fb8; }
+.tour__chapters button.is-current { background: #4fc3f7; box-shadow: 0 0 0 2px #e3f2fd inset; }
+.tour__chapters button:focus-visible, .tour__controls button:focus-visible { outline: 2px solid #ffd54f; outline-offset: 2px; }
+.tour__step { margin: 0; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: #90caf9; }
+.tour__title { margin: 2px 0 4px; font-size: 19px; color: #ffffff; }
+.tour__text { margin: 0 0 10px; font-size: 16px; }
+.tour__controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.tour__controls button { min-height: 36px; padding: 6px 14px; border: 1px solid #4fc3f7; border-radius: 10px; background: #12365a; color: #ffffff; font: inherit; cursor: pointer; }
+.tour__controls button:hover { background: #1b4f80; }
+.tour__controls .tour__quit { margin-left: auto; border-color: #ef9a9a; background: #4a1a1a; }
+.tour__motion { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; cursor: pointer; }
+.tour__keys { margin: 8px 0 0; font-size: 12px; color: #90a9bf; }
+.tour__mode { margin: 2px 0 0; font-size: 12px; color: #7fa3bd; }
+.tour__controls button[aria-pressed="false"] { opacity: .65; }
+#reticle.is-hand { width: 18px; height: 18px; margin: -9px 0 0 -9px; border-color: #ffd54f; background: rgba(255, 213, 79, 0.25); }
+@media (max-width: 560px) { .tour { bottom: 8px; padding: 10px 12px; font-size: 14px; } .tour__keys { display: none; } .tour__controls .tour__quit { margin-left: 0; } }

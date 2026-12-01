@@ -25,6 +25,7 @@ import { eventBus, EVENTS } from './systems/EventBus.mjs';
 import { restoreProgress, bindProgressAutoSave } from './data/Storage.mjs';
 import { Voice } from './core/Voice.mjs';
 import { Effects } from './systems/Effects.mjs';
+import { loadLevelContent } from './levels/BaseLevel.mjs';
 import { registerServiceWorker, initNetworkBadge, initInstallButton } from './pwa.mjs';
 import { AudioManager } from './core/AudioManager.mjs';
 import { mountDashboard } from './systems/Dashboard.mjs';
@@ -164,8 +165,10 @@ desktop.addEventListener('lock', () => {
   audio.setOrgan(activeAudioLevel);
 });
 
-// Sortie du mode bureau : arrêter l'ambiance
+// Sortie du mode bureau : arrêter l'ambiance (sauf pendant la visite guidée, qui libère la souris)
+let tourActive = false;
 desktop.addEventListener('unlock', () => {
+  if (tourActive) return;
   home.hidden = false;
   audio.setOrgan(null);
 });
@@ -221,6 +224,92 @@ levels.register( 'heart', ( ctx ) => new HeartLevel( { scene: ctx.engine.scene, 
 levels.register( 'lungs', ( ctx ) => new LungsLevel( { scene: ctx.engine.scene, camera: ctx.engine.camera } ) );
 levels.register( 'brain', ( ctx ) => new BrainLevel( { scene: ctx.engine.scene, camera: ctx.engine.camera } ) );
 
+// Visite guidée du système respiratoire (Yessmine) : demandée par un clic sur les poumons ou par
+// le bouton « Découvrir le système respiratoire » du niveau des poumons (EVENTS.LUNGS_TOUR_REQUESTED).
+// Accessible même si le niveau est verrouillé : c'est de la découverte (ni score, ni progression).
+let lungsTour = null;
+let tourLoading = null;
+const tourButtons = [];
+let tourReturn = null; // écran à rendre à la sortie : accueil, ou niveau en mode bureau
+eventBus.on( EVENTS.LUNGS_TOUR_REQUESTED, async ( { source } = {} ) => {
+
+	if ( lungsTour?.active || tourLoading ) return;
+	if ( ! lungsTour ) {
+
+		// Import paresseux : la visite n'alourdit pas le premier chargement de l'application.
+		status.textContent = 'Chargement de la visite…';
+		tourLoading = Promise.all( [ import( './systems/LungsTour.mjs' ), loadLevelContent( 'lungs' ) ] );
+		try {
+
+			const [ { LungsTour }, content ] = await tourLoading;
+			lungsTour = new LungsTour( {
+				scene: engine.scene, camera: engine.camera, anchor: engine.player, chapters: content.apercu.chapitres,
+				isVR: () => engine.isVR(), eventBus, gameState, voice, audio, effects: fx
+			} );
+			engine.onUpdate( ( delta ) => lungsTour.update( delta ) );
+			status.textContent = '';
+
+		} catch ( error ) {
+
+			status.textContent = `Visite indisponible : ${error.message}`;
+			return;
+
+		} finally {
+
+			tourLoading = null;
+
+		}
+
+	}
+	lungsTour.start( 0, { source } );
+
+} );
+
+// Accueil : carte « Les poumons » ou son bouton « Aperçu ».
+for ( const element of document.querySelectorAll( '[data-tour="lungs"]' ) ) {
+
+	element.addEventListener( 'click', ( event ) => {
+
+		event.stopPropagation();
+		audio.unlock();
+		eventBus.emit( EVENTS.LUNGS_TOUR_REQUESTED, { source: 'accueil' } );
+
+	} );
+
+}
+
+eventBus.on( EVENTS.LUNGS_TOUR_STARTED, () => {
+
+	tourActive = true;
+	tourReturn = { home: ! home.hidden, points: teleport.points };
+	teleport.clear();
+	desktop.unlock(); // la souris sert aux boutons de la visite
+	home.hidden = true;
+	// En VR, les boutons du panneau de la visite se visent au rayon des manettes.
+	for ( const mesh of lungsTour.getInteractables() ) {
+
+		interaction.addSelectable( mesh, { highlight: false, onSelect: () => lungsTour.handleSelect( mesh ) } );
+		tourButtons.push( mesh );
+
+	}
+
+} );
+
+eventBus.on( EVENTS.LUNGS_TOUR_ENDED, ( { gesture } ) => {
+
+	tourActive = false;
+	for ( const mesh of tourButtons.splice( 0 ) ) interaction.removeSelectable( mesh );
+	const back = tourReturn;
+	tourReturn = null;
+	if ( back?.points.length ) teleport.setPoints( back.points ); // mêmes points, sans déplacer l'utilisateur
+	if ( engine.isVR() ) return;
+	// Lancée depuis l'accueil : retour à l'accueil. Depuis un niveau : « Quitter » reprend le niveau ;
+	// Échap ou fin de visite affichent l'accueil, qui propose de reprendre.
+	if ( back?.home || ! gesture ) home.hidden = false;
+	else desktop.lock();
+
+} );
+
 // Reprendre directement le premier niveau débloqué et non encore terminé.
 // La capture de la souris doit venir du clic, pas d'une continuation asynchrone.
 document.getElementById( 'btn-resume' ).addEventListener( 'click', () => {
@@ -253,7 +342,7 @@ if ( import.meta.env.DEV ) {
 	engine.onUpdate( () => stats.update() );
 
 	// Accès depuis la console du navigateur pour déboguer : window.app.engine, etc.
-	window.app = { engine, xr, desktop, interaction, teleport, manipulation, levels, gameState, persistence, audio, fx, voice };
+	window.app = { lungsTour: () => lungsTour, engine, xr, desktop, interaction, teleport, manipulation, levels, gameState, persistence, audio, fx, voice };
 
 }
 
