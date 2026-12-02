@@ -40,9 +40,9 @@ const _camera = new THREE.Vector3();
 
 /**
  * @param {THREE.Object3D} lungsRoot - Racine de la partie « lungs » de RealBody (géométries cuites, y vers le haut).
- * @param {{ seed?: number }} [options]
+ * @param {{ seed?: number, maxClusters?: number, generations?: number }} [options]
  */
-export function createLungInterior( lungsRoot, { seed = 5 } = {} ) {
+export function createLungInterior( lungsRoot, { seed = 5, maxClusters = MAX_CLUSTERS, generations = GENERATIONS } = {} ) {
 
 	const tissue = [];
 	let trachea = null;
@@ -67,8 +67,17 @@ export function createLungInterior( lungsRoot, { seed = 5 } = {} ) {
 
 	function build() {
 
-		const start = trachea ? tracheaBase( trachea ) : new THREE.Vector3( 0, volume.maxY - 0.08, volume.centerZ );
-		const { geometry, tips, junctions } = growTree( start, volume, seed );
+		// Repères mesurés sur part01 de lungs.glb après normalisation par RealBody.
+		// Le fichier contient déjà les deux bronches principales.
+		const importedAirway = trachea?.name.includes( 'part01' ) ? {
+			carina: new THREE.Vector3( 0, - 0.017, 0.012 ),
+			hila: {
+				[ - 1 ]: new THREE.Vector3( - 0.061, - 0.027, 0.012 ),
+				[ 1 ]: new THREE.Vector3( 0.058, - 0.026, 0.012 ),
+			},
+		} : null;
+		const start = importedAirway?.carina ?? ( trachea ? tracheaBase( trachea ) : new THREE.Vector3( 0, volume.maxY - 0.08, volume.centerZ ) );
+		const { geometry, tips, junctions, paths } = growTree( start, volume, seed, generations, importedAirway?.hila );
 		const treeMaterial = new MeshStandardNodeMaterial( { roughness: 0.55 } );
 		const rim = float( 1 ).sub( normalView.dot( positionViewDirection ).abs() ).pow( 2 );
 		treeMaterial.colorNode = mix( vec3( 0.93, 0.78, 0.74 ), vec3( 1, 0.95, 0.92 ), rim );
@@ -85,15 +94,23 @@ export function createLungInterior( lungsRoot, { seed = 5 } = {} ) {
 		tree.add( joints );
 
 		// Grappes réparties régulièrement parmi les bronchioles terminales.
-		const step = Math.max( 1, tips.length / MAX_CLUSTERS );
-		const chosen = [];
-		for ( let i = 0; i < tips.length && chosen.length < MAX_CLUSTERS; i += step ) chosen.push( tips[ Math.floor( i ) ] );
+		const step = Math.max( 1, tips.length / maxClusters );
+		const chosen = paths.slice( 0, maxClusters ).map( ( path ) => path.tip );
+		for ( let i = 0; i < tips.length && chosen.length < maxClusters; i += step ) {
+			const tip = tips[ Math.floor( i ) ];
+			if ( ! chosen.includes( tip ) ) chosen.push( tip );
+		}
 		const alveoli = createAlveoli( chosen, { bounds: volume } );
 
 		group.add( tree, alveoli.group );
 		// Grappe la plus en avant du poumon gauche : point de vue des gros plans (page de test, visite).
 		const front = chosen.reduce( ( best, tip ) => ( tip.position.x > 0 && tip.position.z > ( best?.position.z ?? - Infinity ) ? tip : best ), null ) ?? chosen[ 0 ];
-		built = { tree, alveoli, treeMaterial, tips: tips.length, triangles: geometry.index.count / 3, front };
+		trachea?.geometry.computeBoundingBox();
+		const inlet = trachea?.geometry.boundingBox.getCenter( new THREE.Vector3() ) ?? start.clone();
+		inlet.y = trachea?.geometry.boundingBox.max.y ?? volume.maxY;
+		const entry = importedAirway ? [ inlet, new THREE.Vector3( - 0.001, 0.07, 0.015 ) ] : [ inlet ];
+		const airflow = paths.map( ( { points } ) => new THREE.CatmullRomCurve3( [ ...entry, ...points ] ) );
+		built = { tree, alveoli, treeMaterial, tips: tips.length, triangles: geometry.index.count / 3, front, airflow };
 
 	}
 
@@ -118,6 +135,7 @@ export function createLungInterior( lungsRoot, { seed = 5 } = {} ) {
 		group,
 		volume,
 		get lod() { return forced ?? lod; },
+		get airflow() { return built?.airflow ?? []; },
 		/** Statistiques (pour la documentation et les tests de performance). */
 		get stats() {
 
@@ -158,6 +176,7 @@ export function createLungInterior( lungsRoot, { seed = 5 } = {} ) {
 
 				built.tree.geometry.dispose();
 				built.tree.children[ 0 ]?.geometry.dispose();
+				built.tree.children[ 0 ]?.dispose();
 				built.treeMaterial.dispose();
 				built.alveoli.dispose();
 
@@ -231,7 +250,7 @@ function inside( point, side, volume ) {
  * (3 à droite, 2 à gauche), puis des divisions en deux jusqu'aux bronchioles terminales.
  * @returns {{ geometry: THREE.BufferGeometry, tips: { position: THREE.Vector3, direction: THREE.Vector3 }[] }}
  */
-function growTree( carina, volume, seed ) {
+function growTree( carina, volume, seed, generations, importedHila ) {
 
 	let state = seed;
 	const random = () => {
@@ -242,6 +261,7 @@ function growTree( carina, volume, seed ) {
 	};
 	const parts = [];
 	const tips = [];
+	const paths = [];
 	const junctions = [];
 	const tube = ( from, to, radius ) => {
 
@@ -253,7 +273,7 @@ function growTree( carina, volume, seed ) {
 	const centerOf = ( side ) => volume.sides[ side ].getCenter( new THREE.Vector3() );
 	const perpendicular = ( direction ) => new THREE.Vector3( random() - 0.5, random() - 0.5, random() - 0.5 ).cross( direction ).normalize();
 
-	const grow = ( from, direction, length, radius, generation, side ) => {
+	const grow = ( from, direction, length, radius, generation, side, path ) => {
 
 		// Une branche qui sortirait du poumon est raccourcie, puis ramenée vers le centre du lobe.
 		let to = from.clone().addScaledVector( direction, length );
@@ -265,15 +285,22 @@ function growTree( carina, volume, seed ) {
 		}
 		if ( ! inside( to, side, volume ) ) {
 
-			if ( generation > 3 ) tips.push( { position: from.clone(), direction: direction.clone() } );
+			if ( generation > 3 ) {
+				const tip = { position: from.clone(), direction: direction.clone() };
+				tips.push( tip );
+				if ( path ) paths.push( { points: path, tip } );
+			}
 			return;
 
 		}
 		tube( from, to, radius );
+		const nextPath = path && [ ...path, to ];
 		junctions.push( { position: to.clone(), radius: Math.max( radius, 0.0005 ) * 1.08 } );
-		if ( generation >= GENERATIONS ) {
+		if ( generation >= generations ) {
 
-			tips.push( { position: to, direction: direction.clone() } );
+			const tip = { position: to, direction: direction.clone() };
+			tips.push( tip );
+			if ( nextPath ) paths.push( { points: nextPath, tip } );
 			return;
 
 		}
@@ -284,7 +311,7 @@ function growTree( carina, volume, seed ) {
 			const child = direction.clone().applyAxisAngle( axis, angle );
 			child.y -= 0.12; // légère tendance vers le bas (la plus grande partie du poumon est en bas)
 			child.normalize();
-			grow( to, child, length * ( 0.72 + random() * 0.08 ), radius * 0.74, generation + 1, side );
+			grow( to, child, length * ( 0.72 + random() * 0.08 ), radius * 0.74, generation + 1, side, sign === - 1 ? nextPath : null );
 
 		}
 
@@ -293,13 +320,13 @@ function growTree( carina, volume, seed ) {
 	for ( const side of [ - 1, 1 ] ) {
 
 		const box = volume.sides[ side ];
-		const hilum = new THREE.Vector3( ( box.min.x + box.max.x ) / 2 * 0.55, carina.y - 0.025, ( box.min.z + box.max.z ) / 2 );
-		tube( carina, hilum, 0.0065 );                                          // bronche souche
+		const hilum = importedHila?.[ side ] ?? new THREE.Vector3( ( box.min.x + box.max.x ) / 2 * 0.55, carina.y - 0.025, ( box.min.z + box.max.z ) / 2 );
+		if ( ! importedHila ) tube( carina, hilum, 0.0065 );
 		const lobes = side < 0 ? [ 0.75, 0, - 0.85 ] : [ 0.55, - 0.7 ];        // droite : 3 lobes, gauche : 2
 		for ( const tilt of lobes ) {
 
 			const direction = new THREE.Vector3( side * 0.8, tilt, ( random() - 0.5 ) * 0.5 ).normalize();
-			grow( hilum, direction, 0.032, 0.0048, 1, side );
+			grow( hilum, direction, 0.032, 0.0048, 1, side, [ carina, hilum ] );
 
 		}
 
@@ -307,6 +334,6 @@ function growTree( carina, volume, seed ) {
 
 	const geometry = mergeGeometries( parts, false );
 	parts.forEach( ( part ) => part.dispose() );
-	return { geometry, tips, junctions };
+	return { geometry, tips, junctions, paths };
 
 }

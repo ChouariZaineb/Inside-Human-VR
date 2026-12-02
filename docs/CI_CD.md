@@ -9,11 +9,11 @@ automatiquement sur ses serveurs.
 flowchart LR
     A["git push<br/>ou pull request"] --> B["CI : ci.yml"]
     B --> C["npm ci<br/>npm test<br/>npm run build"]
-    C --> D["11 tests de bout en bout<br/>Playwright + VR simulée"]
+    C --> D["Build précompilé + tests Playwright<br/>WebGPU, VR simulée et PWA"]
     D -->|✅ tout passe| E["Fusion dans develop,<br/>puis dans main"]
     D -->|❌ un test échoue| F["Croix rouge sur la PR :<br/>on corrige avant de fusionner"]
     E --> G["CD : deploy.yml"]
-    G --> H["npm run build"]
+    G --> H["Build Vite + contrôles GLB, CDN et PWA"]
     H --> I["GitHub Pages (HTTPS)<br/>chouarizaineb.github.io/Inside-Human-VR"]
 ```
 
@@ -24,10 +24,10 @@ flowchart LR
 | Étape | Commande | Ce qui est vérifié |
 |---|---|---|
 | 1 | `npm ci` | Le projet s'installe avec les versions exactes de `package-lock.json` |
-| 2 | `npm test` | Les tests unitaires de progression (Melek) passent |
-| 3 | `npm run build` | La version de production se construit sans erreur |
+| 2 | `npm test` | Progression, sauvegarde, visite et libération des ressources |
+| 3 | `npm run build` | Le dossier `dist/` est produit sur Ubuntu et transmis tel quel au job Playwright |
 | 4 | `npx playwright install --with-deps chromium` | Le navigateur de test est installé |
-| 5 | `npm run test:e2e` (avec `HEADLESS=1`) | Les **11 tests de bout en bout** passent : WebGPU, session `immersive-vr` simulée (Meta Quest 3), gâchette, grip, joystick, mission des poumons, PWA hors ligne |
+| 5 | `npm run test:e2e` avec `HEADLESS=1` et `INSIDE_HUMAN_PREBUILT=1` | Missions et progression, WebGPU, Quest simulé et prévisualisation du build sous `/Inside-Human-VR/` pour les tests GLB, CDN et PWA |
 | 6 | Envoi du rapport | Le rapport Playwright (captures et traces en cas d'échec) est téléchargeable 14 jours depuis l'onglet **Actions** |
 
 Sur les serveurs Linux de GitHub, il n'y a pas de carte graphique : WebGPU passe par **SwiftShader**, le rendu logiciel
@@ -44,17 +44,16 @@ détail dans l'onglet **Actions**. On ne fusionne une branche que si la coche es
 |---|---|
 | 1 | `npm ci`, puis `npm test` : on ne publie jamais une version cassée |
 | 2 | `npm run build` produit le dossier `dist/` |
-| 3 | `dist/` est envoyé à **GitHub Pages** |
-| 4 | L'application est en ligne : **https://chouarizaineb.github.io/Inside-Human-VR/** |
+| 3 | Les tests de ressources, du CDN et du démarrage hors ligne vérifient ce dossier avec Chromium |
+| 4 | Après leur réussite, `dist/` est envoyé à **GitHub Pages** |
 
 **Pourquoi ça fonctionne sans modification du code :**
 - `vite.config.mjs` utilise `base: './'` : tous les chemins sont relatifs, donc l'application marche dans le sous-dossier `/Inside-Human-VR/` ;
 - `levels.json` est chargé avec le chemin de base de Vite (`BaseLevel.mjs`) ;
-- le Service Worker est enregistré avec une portée relative (`./sw.js`, `scope: './'`) ;
+- le Service Worker est enregistré avec une portée relative (`./sw.mjs`, `scope: './'`) ;
 - GitHub Pages fournit le **HTTPS**, obligatoire pour WebXR et pour le Service Worker.
 
-Ces points ont été vérifiés en servant `dist/` dans un sous-dossier `/Inside-Human-VR/` : la scène, `levels.json`, le Service
-Worker et le démarrage hors ligne fonctionnent, sans aucune erreur 404.
+En mode Vite, Playwright sert le build sous `/Inside-Human-VR/`. Un rapport GitHub Actions réussi est la preuve de validation pour la révision compilée. Avec `INSIDE_HUMAN_LOCAL=1`, les tests utilisent le serveur Node et vérifient la PWA sur les fichiers source.
 
 ## 3. Mise en place (une seule fois)
 

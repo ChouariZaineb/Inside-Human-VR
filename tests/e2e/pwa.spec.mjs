@@ -9,13 +9,13 @@
 import { test, expect } from '@playwright/test';
 import { PREVIEW_URL } from '../../playwright.config.mjs';
 
-test.describe( 'PWA (version de production)', () => {
+test.describe( 'PWA et ressources publiées', () => {
 
 	test.use( { baseURL: PREVIEW_URL } );
 
 	test( 'le manifeste décrit une application installable', async ( { page } ) => {
 
-		await page.goto( '/' );
+		await page.goto( PREVIEW_URL );
 		const manifest = await page.evaluate( async () => {
 
 			const link = document.querySelector( 'link[rel="manifest"]' );
@@ -32,16 +32,32 @@ test.describe( 'PWA (version de production)', () => {
 
 		for ( const icon of manifest.icons ) {
 
-			const response = await page.request.get( icon.src );
+			const response = await page.request.get( new URL( icon.src, page.url() ).href );
 			expect( response.ok() ).toBe( true );
 
 		}
 
 	} );
 
+	test( 'les dix modèles GLB et le CDN sont accessibles depuis la page publiée', async ( { page } ) => {
+		const modules = [];
+		page.on( 'response', ( response ) => {
+			if ( response.ok() && response.url().startsWith( 'https://cdn.jsdelivr.net/npm/three@0.187.0/' ) ) modules.push( response.url() );
+		} );
+		await page.goto( PREVIEW_URL );
+		await expect( page.locator( '#app canvas' ) ).toBeVisible();
+		expect( modules.some( ( url ) => url.endsWith( '/build/three.webgpu.js' ) ) ).toBe( true );
+		const names = [ 'brain', 'carbon_dioxide_co2', 'erythrocyte', 'heart', 'lungs', 'neuron', 'oxygen_o2', 'platelet', 'skeleton', 'vessels' ];
+		for ( const name of names ) {
+			const result = await page.request.get( new URL( `assets/models/${name}.glb`, page.url() ).href );
+			expect( result.ok(), name ).toBe( true );
+			expect( ( await result.body() ).subarray( 0, 4 ).toString(), name ).toBe( 'glTF' );
+		}
+	} );
+
 	test( 'après une première visite, l\'application démarre hors ligne', async ( { page, context } ) => {
 
-		await page.goto( '/' );
+		await page.goto( PREVIEW_URL );
 
 		// Le Service Worker est actif et a rangé les fichiers dans le cache.
 		await page.waitForFunction( async () => {

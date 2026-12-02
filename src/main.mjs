@@ -333,7 +333,7 @@ else {
 }
 
 // 6. Compteur d'images/s, seulement en développement (retiré du build).
-if ( import.meta.env.DEV ) {
+if ( import.meta.env?.DEV ) {
 
 	const { default: Stats } = await import( 'three/addons/libs/stats.module.js' );
 	const stats = new Stats();

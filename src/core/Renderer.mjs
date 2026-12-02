@@ -35,7 +35,7 @@ export class Renderer extends THREE.EventDispatcher {
 
 		/** Scène principale. @type {THREE.Scene} */
 		this.scene = new THREE.Scene();
-		this.scene.background = new THREE.Color( 0x12040a );
+		this.scene.background = new THREE.Color( 0x050b1a );
 
 		/** Caméra perspective (near très petit : on est miniaturisé). @type {THREE.PerspectiveCamera} */
 		this.camera = new THREE.PerspectiveCamera( 70, window.innerWidth / window.innerHeight, 0.01, 200 );
@@ -125,15 +125,18 @@ export class Renderer extends THREE.EventDispatcher {
 
 	}
 
-	/** Lumières de base, neutres ; les finitions visuelles viendront plus tard. */
+	/** Éclairage commun à l'accueil et aux trois niveaux. */
 	_addLights() {
 
-		const hemi = new THREE.HemisphereLight( 0xffe6e6, 0x330000, 1.2 );
+		const hemi = new THREE.HemisphereLight( 0xe6efff, 0x303044, 1.25 );
 		this.scene.add( hemi );
 
-		const sun = new THREE.DirectionalLight( 0xffffff, 1.5 );
+		const sun = new THREE.DirectionalLight( 0xfff4eb, 1.55 );
 		sun.position.set( 3, 6, 2 );
 		this.scene.add( sun );
+		const rim = new THREE.DirectionalLight( 0xb5ccff, 0.55 );
+		rim.position.set( - 3, 2, - 6 );
+		this.scene.add( rim );
 
 	}
 

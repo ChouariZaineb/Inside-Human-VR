@@ -5,49 +5,32 @@
  *   veine cave → oreillette droite → ventricule droit → artère pulmonaire.
  *
  * Déroulé (GameState) : ARRIVAL → EXPLORATION → MISSION → RESULT → DONE.
- * Tout le texte vient de levels.json ; ici il n'y a que la logique.
+ * Les consignes et les réponses de la mission viennent de levels.json.
  *
- * Modèle 3D : le vrai cœur anatomique (heart.glb, NIH 3D, CC0) est affiché en grand devant
- * l'utilisateur, et il bat. Chaque élément de la mission (veine cave, oreillettes, ventricules,
- * artère pulmonaire) est une « zone » lumineuse posée sur la bonne partie du modèle : c'est elle
- * qu'on pointe et qu'on sélectionne. Si le modèle ne peut pas être chargé, le niveau garde
- * les formes simples d'origine (le niveau reste jouable).
+ * Le modèle extérieur et le réseau vasculaire sont des GLB. La mission utilise
+ * un schéma hors échelle pour rendre les structures internes identifiables.
  */
 import * as THREE from 'three/webgpu';
 import { BaseLevel } from './BaseLevel.mjs';
 import { PHASE } from '../data/GameState.mjs';
 import { createRealBody } from '../systems/RealBody.mjs';
+import { createCardiacCircuit } from '../systems/CardiacCircuit.mjs';
+import { beatJS } from '../shaders/tissuePulse.mjs';
 
-/** Vrai cœur : centre et hauteur dans le niveau (m). Le modèle normalisé mesure 0,15 m. */
-const HEART_CENTER = [0.75, 1.6, -3.0];
-const HEART_HEIGHT = 1.6;
-
-/**
- * Zones sélectionnables posées sur le vrai modèle : décalage depuis le centre du cœur (m)
- * et rayon. Le cœur est vu de face : la partie droite du cœur est à gauche de l'utilisateur.
- */
-const HOTSPOTS = {
-  vena_cava: { offset: [-0.28, 0.46, 0.15], radius: 0.08, color: 0x3f6fd1 },
-  right_atrium: { offset: [-0.21, -0.06, 0.38], radius: 0.11, color: 0x3f6fd1 },
-  right_ventricle: { offset: [0.08, -0.24, 0.39], radius: 0.12, color: 0x3f6fd1 },
-  pulmonary_artery: { offset: [0.06, 0.22, 0.23], radius: 0.08, color: 0x3f6fd1 },
-  left_atrium: { offset: [0.32, 0.19, -0.13], radius: 0.09, color: 0xd14040 },
-  left_ventricle: { offset: [0.34, -0.36, 0.36], radius: 0.12, color: 0xd14040 },
+const VIEWS = {
+  heart: { title: 'Cœur extérieur', body: 'Observe la surface et le battement du cœur. Le schéma permet de suivre le sang à travers les cavités et les valves.' },
+  vessels: { title: 'Réseau vasculaire', body: 'Observe le cœur dans le réseau vasculaire. Les modèles proviennent de deux sources et leur raccordement est indicatif.' },
+  circuit: { title: 'Schéma de circulation · hors échelle', body: 'Pointe une structure pour lire son nom et sélectionne-la pour connaître son rôle. Le violet indique le sang moins oxygéné, le rouge le sang plus oxygéné.' },
 };
 
-/** Position et couleur des formes provisoires (centre du cœur : x=0.8, y=1.5, z=-3.2). */
-const PLACEHOLDERS = {
-  vena_cava: { pos: [0.1, 2.4, -3.2], shape: 'cylinder', color: 0x3f6fd1 },
-  right_atrium: { pos: [0.2, 1.8, -3.2], shape: 'sphere', color: 0x3f6fd1 },
-  right_ventricle: { pos: [0.4, 1.1, -3.2], shape: 'sphere', color: 0x3f6fd1 },
-  pulmonary_artery: { pos: [1.0, 2.4, -3.2], shape: 'cylinder', color: 0x3f6fd1 },
-  left_atrium: { pos: [1.4, 1.8, -3.2], shape: 'sphere', color: 0xd14040 },
-  left_ventricle: { pos: [1.3, 1.1, -3.2], shape: 'sphere', color: 0xd14040 },
-};
-
-const PANEL_POS = { x: -2.0, y: 1.7, z: -2.2 };
-const BUTTON_POS = { x: -2.0, y: 0.85, z: -2.2 };
+const PANEL_POS = { x: -1.48, y: 1.7, z: -2.65 };
+const BUTTON_POS = { x: -1.48, y: 0.85, z: -2.65 };
 const FLASH = { success: 0x2e7d32, error: 0xc62828, info: 0x1565c0 };
+const VESSEL_FILTERS = [
+  { material: null, title: 'Toutes les voies', body: VIEWS.vessels.body },
+  { material: 'Artery', title: 'Artères', body: 'Les artères conduisent le sang du cœur vers les tissus du corps ou les poumons.' },
+  { material: 'Vein', title: 'Veines', body: 'Les veines ramènent au cœur le sang des tissus du corps ou des poumons.' },
+];
 
 export class HeartLevel extends BaseLevel {
   constructor(options) {
@@ -59,79 +42,107 @@ export class HeartLevel extends BaseLevel {
     this.mainPanel = null;
     this.button = null;
     this._buttonAction = null;
-    this.heartModel = null; // vrai cœur 3D (heart.glb), s'il a pu être chargé
-    this.hotspots = false;  // true : les éléments sont des zones posées sur le vrai cœur
+    this.display = new THREE.Group();
+    this.display.position.set(0.7, 1.72, -3.2);
+    this.group.add(this.display);
+    this.views = new Map();
+    this.view = null;
+    this.zoomed = false;
+    this.hovered = null;
+    this.vesselFilter = 0;
+    this.vesselMeshes = [];
   }
 
-  // ---------- Construction ----------
-
   async onLoad() {
-    const realHeart = await this._loadRealHeart();
-    if (realHeart) this._addHotspots();
-    else this._addPlaceholders();
+    const body = await createRealBody({ parts: ['heart', 'vessels'] });
+    this.overviewHeart = body.parts.heart?.root;
+    this.heartModel = this.overviewHeart?.clone();
+    if (this.heartModel) {
+      this.heartModel.position.set(0, 0, 0);
+      this.heartModel.rotation.y = Math.PI / 2;
+      const framing = new THREE.Group();
+      framing.scale.setScalar(1.55 / body.parts.heart.cfg.size);
+      framing.add(this.heartModel);
+      this.views.set('heart', framing);
+    }
+    const vessels = body.parts.vessels?.root;
+    if (vessels) {
+      vessels.traverse((mesh) => {
+        if (mesh.isMesh && VESSEL_FILTERS.some(({ material }) => mesh.material.name === material)) {
+          this.vesselMeshes.push(mesh);
+        }
+      });
+      body.group.position.y = -0.9 * 1.15;
+      body.group.scale.setScalar(1.15);
+      this.views.set('vessels', body.group);
+    } else {
+      this.overviewHeart?.removeFromParent();
+    }
+    // Une seule vue est rendue et le circuit reste utilisable si un GLB manque.
+    this.circuit = createCardiacCircuit();
+    this.views.set('circuit', this.circuit.group);
+    for (const view of this.views.values()) this.display.add(view);
+    for (const [id, marker] of this.circuit.markers) this.registerElement(id, marker);
+
     this.mainPanel = this.addPanel({ width: 1.6, height: 1.0 }, PANEL_POS);
     this.button = this.addPanel({ width: 1.0, height: 0.3, variant: 'button' }, BUTTON_POS);
     this.addInteractable(this.button.mesh);
+    this.viewButton = this._addControl('view', -0.45, 0.29);
+    this.zoomButton = this._addControl('zoom', 0.78, 0.29);
+    this.rotateButton = this._addControl('rotate', -0.45, 0.59);
+    this.rotateButton.setContent({ title: 'Pivoter de 45°', variant: 'button' });
+    this.filterButton = this._addControl('vessels', 0.78, 0.59);
+    this.structureLabel = this.addPanel({ width: 1.8, height: 0.25, variant: 'button' }, { x: 0.7, y: 3.02, z: -3.05 });
+    this._showView(this.views.keys().next().value);
   }
 
-  /**
-   * Charge le vrai cœur (heart.glb de Yessmine) et le place en grand devant l'utilisateur.
-   * @returns {Promise<boolean>} true si le modèle est affiché.
-   * @private
-   */
-  async _loadRealHeart() {
-    try {
-      const body = await createRealBody({ parts: ['heart'] });
-      const part = body.parts.heart;
-      if (!part) return false;
-      part.root.position.set(0, 0, 0);
-      this.heartModel = new THREE.Group();
-      this.heartModel.name = 'coeur-reel';
-      this.heartModel.add(part.root);
-      this.heartModel.scale.setScalar(HEART_HEIGHT / part.cfg.size);
-      this.heartModel.position.set(...HEART_CENTER);
-      this.heartModel.rotation.y = Math.PI / 2; // vue de face (antérieure) : ventricule droit vers l'utilisateur
-      this.group.add(this.heartModel);
-      return true;
-    } catch (error) {
-      console.warn('[HeartLevel] Cœur 3D indisponible, formes simples utilisées :', error.message ?? error);
-      return false;
-    }
+  _addControl(action, x, y) {
+    const panel = this.addPanel({ width: 1.16, height: 0.27, variant: 'button' }, { x, y, z: -3.05 });
+    panel.mesh.userData.action = action;
+    this.addInteractable(panel.mesh);
+    return panel;
   }
 
-  /**
-   * Zones sélectionnables sur les parties du vrai cœur. Elles sont invisibles :
-   * on ne voit que le cœur. Une zone s'allume seulement quand on la pointe,
-   * et elle clignote en vert ou en rouge quand on la sélectionne.
-   * @private
-   */
-  _addHotspots() {
-    this.hotspots = true;
-    for (const [id, h] of Object.entries(HOTSPOTS)) {
-      const material = new THREE.MeshStandardMaterial({
-        color: h.color, emissive: h.color, emissiveIntensity: 0.6,
-        transparent: true, opacity: 0, depthWrite: false, roughness: 0.4,
-      });
-      const mesh = new THREE.Mesh(new THREE.SphereGeometry(h.radius, 24, 16), material);
-      mesh.name = `zone-${id}`;
-      mesh.position.set(HEART_CENTER[0] + h.offset[0], HEART_CENTER[1] + h.offset[1], HEART_CENTER[2] + h.offset[2]);
-      mesh.renderOrder = 2; // dessinées après le cœur : visibles par-dessus
-      mesh.userData.customHover = true; // le survol est affiché par le niveau (opacité), pas par Interaction
-      this.group.add(mesh);
-      this.registerElement(id, mesh);
-    }
+  _nextView() {
+    const ids = [...this.views.keys()];
+    return ids[(ids.indexOf(this.view) + 1) % ids.length];
   }
 
-  /** Formes simples d'origine (si le modèle 3D manque). @private */
-  _addPlaceholders() {
-    for (const [id, p] of Object.entries(PLACEHOLDERS)) {
-      const geometry = p.shape === 'sphere' ? new THREE.SphereGeometry(0.3, 24, 16) : new THREE.CylinderGeometry(0.14, 0.14, 0.6, 20);
-      const material = new THREE.MeshStandardMaterial({ color: p.color, roughness: 0.5, emissive: 0x000000 });
-      const mesh = new THREE.Mesh(geometry, material);
-      mesh.position.set(...p.pos);
-      this.group.add(mesh);
-      this.registerElement(id, mesh);
-    }
+  _showView(id) {
+    if (this.view && this.view !== id) this.revealView(this.views.get(id));
+    this.view = id;
+    for (const [key, view] of this.views) view.visible = key === id;
+    for (const marker of this.elements.values()) marker.userData.hovered = false;
+    const next = this._nextView();
+    this.viewButton.setContent({ title: next === 'circuit' ? 'Voir le schéma' : next === 'heart' ? 'Voir le cœur' : 'Voir les vaisseaux' });
+    this.viewButton.mesh.visible = this.views.size > 1;
+    this.rotateButton.mesh.visible = id !== 'circuit';
+    this.filterButton.mesh.visible = id === 'vessels' && this.vesselMeshes.length === 2;
+    this._setVesselFilter(0);
+    this.display.rotation.y = 0;
+    this._setZoom(false);
+    this._showStructureLabel(null);
+  }
+
+  _setZoom(enabled) {
+    this.zoomed = enabled;
+    this.display.scale.setScalar(enabled ? 1.2 : 1);
+    this.zoomButton.setContent({ title: enabled ? 'Taille initiale' : 'Agrandir' });
+  }
+
+  _setVesselFilter(index) {
+    this.vesselFilter = index;
+    const { material } = VESSEL_FILTERS[index];
+    for (const mesh of this.vesselMeshes) mesh.visible = !material || mesh.material.name === material;
+    const next = VESSEL_FILTERS[(index + 1) % VESSEL_FILTERS.length];
+    this.filterButton.setContent({ title: next.title, variant: 'button' });
+  }
+
+  _showStructureLabel(id) {
+    this.hovered = id;
+    this.structureLabel.setContent({
+      title: id ? this._getInformation(id)?.nom : this.view === 'circuit' ? 'Schéma · hors échelle' : VIEWS[this.view].title,
+    });
   }
 
   /**
@@ -160,12 +171,15 @@ export class HeartLevel extends BaseLevel {
     if (this.gameState.phase !== PHASE.ARRIVAL) return;
     this.gameState.setPhase(PHASE.EXPLORATION);
     this.mainPanel.setContent({ title: this.content.exploration.titre, body: this.content.exploration.texte, variant: 'info' });
+    this._showView('circuit');
     this._setButton('startMission', 'Lancer la mission');
   }
 
   /** EXPLORATION → MISSION */
   beginMission() {
     if (this.gameState.phase !== PHASE.EXPLORATION) return;
+    this._showView('circuit');
+    this.viewButton.mesh.visible = false;
     this.gameState.setPhase(PHASE.MISSION);
     this.progress = 0;
     this._setButton(null);
@@ -184,8 +198,23 @@ export class HeartLevel extends BaseLevel {
   onSelect(object) {
     const action = this._findUserData(object, 'action');
     if (action && object === this.button?.mesh) return this._onButton(action);
+    if (action === 'zoom') return this._setZoom(!this.zoomed);
+    if (action === 'vessels' && this.view === 'vessels') {
+      this._setVesselFilter((this.vesselFilter + 1) % VESSEL_FILTERS.length);
+      this.mainPanel.setContent(VESSEL_FILTERS[this.vesselFilter]);
+      return;
+    }
+    if (action === 'rotate' && this.view !== 'circuit') {
+      this.display.rotation.y = (this.display.rotation.y + Math.PI / 4) % (Math.PI * 2);
+      return;
+    }
+    if (action === 'view' && this.gameState.phase !== PHASE.MISSION) {
+      this._showView(this._nextView());
+      this.mainPanel.setContent(VIEWS[this.view]);
+      return;
+    }
     const id = this._findUserData(object, 'elementId');
-    if (id) this.selectElement(id);
+    if (id && this.view === 'circuit') this.selectElement(id);
   }
 
   _onButton(action) {
@@ -202,6 +231,7 @@ export class HeartLevel extends BaseLevel {
     const phase = this.gameState.phase;
     if (phase === PHASE.EXPLORATION) return this._showInfo(id);
     if (phase !== PHASE.MISSION) return;
+    if (this.circuit.information.has(id)) return this._showInfo(id);
 
     const sequence = this.content.mission.sequence;
     const done = sequence.slice(0, this.progress).some((s) => s.id === id);
@@ -212,8 +242,12 @@ export class HeartLevel extends BaseLevel {
     this._onWrong(id, expected);
   }
 
+  _getInformation(id) {
+    return this.circuit.information.get(id) ?? this.content.elements.find((e) => e.id === id);
+  }
+
   _showInfo(id) {
-    const el = this.content.elements.find((e) => e.id === id);
+    const el = this._getInformation(id);
     if (!el) return;
     this._flashElement(id, 'info');
     this.mainPanel.setContent({ title: el.nom, body: el.fonction, variant: 'info' });
@@ -280,32 +314,27 @@ export class HeartLevel extends BaseLevel {
   }
 
   onUpdate(delta, elapsed) {
-    // Battement simple (≈ 70 battements par minute) et fondu du halo de retour visuel
-    const beat = 1 + 0.05 * Math.pow(Math.max(0, Math.sin(elapsed * Math.PI * 2 * 1.2)), 3);
-    if (this.heartModel) this.heartModel.children[0].scale.setScalar(beat); // le vrai cœur bat
+    if (this.view === 'heart') this.heartModel.scale.setScalar(1 + 0.045 * beatJS(elapsed));
+    if (this.view === 'vessels') this.overviewHeart?.scale.setScalar(1 + 0.045 * beatJS(elapsed));
+    if (this.view !== 'circuit') return;
+
+    this.circuit.update(delta);
+    let hovered = null;
     for (const [id, mesh] of this.elements) {
-      if (mesh.geometry?.type === 'SphereGeometry') mesh.scale.setScalar(beat);
-      const f = this._flash.get(id) ?? 0;
-      if (mesh.material?.emissiveIntensity === undefined) continue;
-      if (this.hotspots) {
-        // Zone invisible, allumée quand on la pointe, clignote (vert / rouge / bleu) quand on la sélectionne.
-        const next = Math.max(0, f - delta * 1.2);
-        this._flash.set(id, next);
-        const target = Math.max(next * 0.7, mesh.userData.hovered ? 0.45 : 0);
-        mesh.material.opacity += (target - mesh.material.opacity) * Math.min(1, delta * 12);
-        if (f > 0 && next === 0) mesh.material.emissive.setHex(HOTSPOTS[id].color); // retour à la couleur de la zone
-      } else if (f > 0) {
-        const next = Math.max(0, f - delta * 1.2);
-        this._flash.set(id, next);
-        mesh.material.emissiveIntensity = next;
-      }
+      const current = this._flash.get(id);
+      const next = Math.max(0, current - delta * 1.2);
+      this._flash.set(id, next);
+      if (mesh.userData.hovered) hovered = id;
+      mesh.material.emissiveIntensity = Math.max(0.25, next, mesh.userData.hovered ? 0.65 : 0);
+      if (current > 0 && next === 0) mesh.material.emissive.copy(mesh.material.color);
     }
+    if (hovered !== this.hovered) this._showStructureLabel(hovered);
   }
 
   onDispose() {
-    this.heartModel = null;
-    this.hotspots = false;
+    this.circuit?.dispose();
     this.elements.clear();
+    this.views.clear();
     this._flash.clear();
   }
 }

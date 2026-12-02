@@ -22,8 +22,11 @@ const hasCertificate = [ 'certs', 'certificates' ].some( ( dir ) =>
 	fs.existsSync( dir ) && fs.readdirSync( dir ).some( ( file ) => file.endsWith( '-key.pem' ) ) );
 const protocol = hasCertificate ? 'https' : 'http';
 
-export const DEV_URL = `${protocol}://localhost:5173`;
-export const PREVIEW_URL = `${protocol}://localhost:4173`;
+const localDev = process.env.INSIDE_HUMAN_LOCAL === '1';
+const prebuilt = process.env.INSIDE_HUMAN_PREBUILT === '1';
+const pagesBase = '/Inside-Human-VR/';
+export const DEV_URL = localDev ? 'http://127.0.0.1:5180' : `${protocol}://localhost:5173`;
+export const PREVIEW_URL = localDev ? DEV_URL : `${protocol}://localhost:4173${pagesBase}`;
 
 // WebGPU est obligatoire : sous Windows et macOS, on utilise le Chrome installé (vraie carte graphique) ;
 // sous Linux (machine d'intégration continue), WebGPU passe par SwiftShader (rendu logiciel).
@@ -53,7 +56,11 @@ export default defineConfig( {
 		trace: 'retain-on-failure'
 	},
 
-	webServer: [
+	webServer: localDev ? {
+		command: 'node tools/dev-local.mjs',
+		url: DEV_URL,
+		reuseExistingServer: ! process.env.CI,
+	} : [
 		{
 			command: 'npx vite --port 5173 --strictPort',
 			url: DEV_URL,
@@ -62,7 +69,7 @@ export default defineConfig( {
 			timeout: 60_000
 		},
 		{
-			command: 'npx vite build && npx vite preview --port 4173 --strictPort',
+			command: `${prebuilt ? '' : 'npx vite build && '}npx vite preview --base ${pagesBase} --port 4173 --strictPort`,
 			url: PREVIEW_URL,
 			ignoreHTTPSErrors: true,
 			reuseExistingServer: ! process.env.CI,

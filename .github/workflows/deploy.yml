@@ -30,6 +30,7 @@ jobs:
   build:
     name: Construire
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: Récupérer le code
         uses: actions/checkout@v4
@@ -48,6 +49,15 @@ jobs:
 
       - name: Construire la version de production (dossier dist/)
         run: npm run build
+
+      - name: Installer Chromium pour la vérification du build
+        run: npx playwright install --with-deps chromium
+
+      - name: Vérifier les ressources et la PWA avant publication
+        run: npx playwright test pwa.spec.mjs
+        env:
+          HEADLESS: '1'
+          INSIDE_HUMAN_PREBUILT: '1'
 
       - name: Préparer GitHub Pages
         uses: actions/configure-pages@v5
