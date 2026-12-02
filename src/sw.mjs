@@ -10,7 +10,7 @@
  * Au premier chargement, la page s'affiche AVANT que le Service Worker soit actif : pwa.mjs lui envoie
  * alors la liste des fichiers déjà chargés (message CACHE_URLS) pour qu'il les range aussi.
  */
-const CACHE = 'inside-human-vr-cdn-r187-arborescence-v1';
+const CACHE = 'inside-human-vr-cdn-r187-arborescence-visite-v9';
 const THREE_CDN_ORIGIN = 'https://cdn.jsdelivr.net';
 const THREE_CDN_PREFIX = '/npm/three@0.187.0/';
 
@@ -32,6 +32,16 @@ const APP_SHELL = [
 	'./assets/models/heart.glb',
 	'./assets/models/vessels.glb',
 	'./assets/models/neuron.glb',
+	// Narration préenregistrée de la visite des poumons (repli quand la voix du navigateur manque).
+	'./assets/audio/narration/lungs-01.mp3',
+	'./assets/audio/narration/lungs-02.mp3',
+	'./assets/audio/narration/lungs-03.mp3',
+	'./assets/audio/narration/lungs-04.mp3',
+	'./assets/audio/narration/lungs-05.mp3',
+	'./assets/audio/narration/lungs-06.mp3',
+	'./assets/audio/narration/lungs-07.mp3',
+	'./assets/audio/narration/lungs-08.mp3',
+	'./assets/audio/narration/lungs-09.mp3',
 	// Molécules Blender de la mission des poumons (disponibles hors ligne).
 	'./assets/models/oxygen_o2.glb',
 	'./assets/models/carbon_dioxide_co2.glb',

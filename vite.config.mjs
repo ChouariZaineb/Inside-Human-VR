@@ -77,7 +77,9 @@ function threeCdnPlugin() {
 /** Type des fichiers statiques servis en développement. */
 const STATIC_TYPES = {
 	'.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.wasm': 'application/wasm',
-	'.glb': 'model/gltf-binary', '.png': 'image/png', '.webmanifest': 'application/manifest+json'
+	'.glb': 'model/gltf-binary', '.png': 'image/png', '.webmanifest': 'application/manifest+json',
+	// Narration de la visite : Narration.mjs n'utilise les fichiers que si leur type est « audio/… ».
+	'.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.wav': 'audio/wav'
 };
 
 /**
@@ -131,7 +133,7 @@ function staticFilesPlugin() {
 }
 
 /** Pages d'essai de src/pages/, construites en plus de l'accueil. */
-const PAGES = [ 'atlas', 'biologie', 'body', 'organs', 'xray' ];
+const PAGES = [ 'atlas', 'biologie', 'body', 'circulation', 'lungs-tour', 'organs', 'xray' ];
 
 export default defineConfig( {
 	// Les sources de l'application sont dans src/ (pages, scripts, styles, assets).

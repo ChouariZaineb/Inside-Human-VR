@@ -127,6 +127,18 @@ export class AudioManager {
 
   toggleMute() { this.setMuted(!this.muted); return this.muted; }
 
+  /**
+   * Baisse l'ambiance pendant une voix (« ducking »), puis la remonte en douceur.
+   * Les sons ponctuels (réussite, battements) ne sont pas concernés.
+   */
+  duck(on) {
+    if (!this.ambientBus) return;
+    this.ambientBus.gain.setTargetAtTime(on ? 0.12 : 0.5, this.ctx.currentTime, on ? 0.08 : 0.4);
+  }
+
+  /** Petit son discret pour un échange gazeux (une molécule traverse la paroi). */
+  playExchange() { this._tone(this.ctx?.currentTime, 880, 0.05, 'sine', 0.06); }
+
   // ---------- Ambiance par organe ----------
 
   /**

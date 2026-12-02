@@ -18,8 +18,8 @@
 import * as THREE from 'three/webgpu';
 import { createRealBody } from '../systems/RealBody.mjs';
 import { beatJS } from '../shaders/tissuePulse.mjs';
-import { breathJS } from '../shaders/breathing.mjs';
 import { UIPanel } from '../systems/UIPanel.mjs';
+import { eventBus, EVENTS } from '../systems/EventBus.mjs';
 
 /** Niveau associé à chaque organe de la galerie, et mission à réussir pour le débloquer. */
 const ORGAN_LEVELS = {
@@ -78,7 +78,6 @@ export function createBodyScene( { engine, interaction, teleport, gameState = nu
 		vessels: { pos: [ 2.6, 0, BODY_Z ], spin: 0 } // la hauteur est réglée au chargement
 	};
 	const floaters = []; // organes qui flottent et tournent doucement
-	let lungsRoot = null;
 	const organSelectables = []; // poumons et cerveau de la galerie, pointables
 
 	// Panneau affiché quand on pointe un organe dont le niveau est encore verrouillé.
@@ -111,6 +110,13 @@ export function createBodyScene( { engine, interaction, teleport, gameState = nu
 				if ( unlocked ) {
 
 					if ( onOrganSelected ) onOrganSelected( name );
+					return;
+
+				}
+				// Poumons encore verrouillés : on peut quand même les découvrir avec la visite guidée.
+				if ( name === 'lungs' ) {
+
+					eventBus.emit( EVENTS.LUNGS_TOUR_REQUESTED, { source: 'corps' } );
 					return;
 
 				}
@@ -157,7 +163,6 @@ export function createBodyScene( { engine, interaction, teleport, gameState = nu
 			if ( ! item ) continue;
 			const floater = { holder: item.holder, baseY: item.holder.position.y, spin: GALLERY[ name ].spin, hovered: false };
 			floaters.push( floater );
-			if ( name === 'lungs' ) lungsRoot = item.part.root;
 			makeOrganSelectable( name, floater );
 
 		}
@@ -253,7 +258,6 @@ export function createBodyScene( { engine, interaction, teleport, gameState = nu
 		if ( body ) {
 
 			body.update( delta );
-			if ( lungsRoot ) lungsRoot.scale.setScalar( 1 + 0.05 * breathJS( time ) );
 			for ( const f of floaters ) {
 
 				f.holder.rotation.y += delta * f.spin;

@@ -17,6 +17,7 @@ export const PHASE = Object.freeze({
   MISSION: 'mission', // mission en cours
   RESULT: 'result', // affichage du résultat
   DONE: 'done', // niveau terminé
+  TOUR: 'tour', // visite guidée : score et missions suspendus (voir enterTour / exitTour)
 });
 
 /** Transitions autorisées : phase actuelle → phases suivantes possibles. */
@@ -80,6 +81,30 @@ export class GameState {
     this.phase = next;
     if (next === PHASE.MISSION) this._missionStart = this._now();
     this.bus.emit(EVENTS.STATE_CHANGED, { levelId: this.levelId, from, to: next });
+  }
+
+  /**
+   * Suspend le niveau pour une visite guidée : le score ne bouge plus et le chrono de mission s'arrête.
+   * Sans effet hors niveau (IDLE) ou si une visite est déjà en cours.
+   * @returns {boolean} Vrai si la visite a pu commencer.
+   */
+  enterTour() {
+    if (this.phase === PHASE.IDLE || this.phase === PHASE.TOUR) return false;
+    this._tourReturn = this.phase;
+    this._tourStart = this._now();
+    this.phase = PHASE.TOUR;
+    this.bus.emit(EVENTS.STATE_CHANGED, { levelId: this.levelId, from: this._tourReturn, to: PHASE.TOUR });
+    return true;
+  }
+
+  /** Termine la visite : retour exact à la phase d'avant, chrono de mission rallongé de la durée de la visite. */
+  exitTour() {
+    if (this.phase !== PHASE.TOUR) return;
+    if (this._missionStart !== null) this._missionStart += this._now() - this._tourStart;
+    const to = this._tourReturn;
+    this.phase = to;
+    this._tourReturn = null;
+    this.bus.emit(EVENTS.STATE_CHANGED, { levelId: this.levelId, from: PHASE.TOUR, to });
   }
 
   /** Enregistre une bonne réponse. */

@@ -15,12 +15,21 @@
  *
  * Déroulé (GameState de Melek) : ARRIVAL → EXPLORATION → MISSION → RESULT → DONE.
  * Les textes viennent de missions.json (niveau « lungs ») : ici il n'y a que la logique et le décor.
+ *
+ * Visite guidée (Yessmine) : une maquette des poumons (lungs.glb) et le bouton « Découvrir le système
+ * respiratoire » émettent EVENTS.LUNGS_TOUR_REQUESTED. Pendant la visite (LungsTour.mjs), le niveau est
+ * masqué et ses objets ne sont plus pointables ; il réapparaît intact à la fin.
  */
 import * as THREE from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { BaseLevel } from './BaseLevel.mjs';
 import { PHASE } from '../data/GameState.mjs';
 import { BloodParticles, preloadBloodModels } from '../systems/Particles.mjs';
+import { EVENTS } from '../systems/EventBus.mjs';
+import { createRealBody } from '../systems/RealBody.mjs';
+import { updateBreath } from '../shaders/breathing.mjs';
+import { MeshBasicNodeMaterial } from 'three/webgpu';
+import { float, normalView, positionViewDirection, uniform, vec3 } from 'three/tsl';
 
 /** Nombre de molécules de chaque sorte à déplacer. */
 const MOLECULES_PER_KIND = 3;
@@ -34,6 +43,11 @@ const CAPILLARY_RADIUS = 1.35;
 
 const PANEL_POS = { x: - 2.1, y: 1.7, z: - 2.4 };
 const BUTTON_POS = { x: - 2.1, y: 0.85, z: - 2.4 };
+
+/** Maquette cliquable des poumons et bouton de la visite guidée (à droite de la scène). */
+const MODEL_POS = { x: 1.95, y: 1.45, z: - 2.6 };
+const MODEL_SCALE = 1.5; // lungs.glb mesure 0,42 m : environ 63 cm
+const TOUR_BUTTON_POS = { x: 1.95, y: 0.8, z: - 2.5 };
 
 const BLUE_BLOOD = new THREE.Color( 0x2f5fd0 );
 const RED_BLOOD = new THREE.Color( 0xd02a2a );
@@ -62,6 +76,15 @@ export class LungsLevel extends BaseLevel {
 		this._flash = new Map();
         this.capillaryCells = null;
 
+		/** Maquette des poumons (clic : visite guidée) et son halo de survol. */
+		this.lungsModel = null;
+		this._halo = null;
+		this._haloStrength = uniform( 0 );
+		this.tourButton = null;
+		/** Vrai pendant la visite guidée : niveau masqué, objets non pointables. */
+		this.touring = false;
+		this._tourOffs = [];
+
 	}
 
 	// ---------- Construction ----------
@@ -76,9 +99,76 @@ export class LungsLevel extends BaseLevel {
 		this._buildCapillaryCells();
 		await this._buildMolecules();
 
+		await this._buildTourEntry();
+
 		this.mainPanel = this.addPanel( { width: 1.6, height: 1.0 }, PANEL_POS );
 		this.button = this.addPanel( { width: 1.0, height: 0.3, variant: 'button' }, BUTTON_POS );
 		this.addInteractable( this.button.mesh );
+
+	}
+
+	/**
+	 * Entrée de la visite guidée : maquette des poumons (modèle importé) et bouton accessible.
+	 * Le halo de survol est un shader TSL (effet Fresnel : lumineux sur les bords).
+	 */
+	async _buildTourEntry() {
+
+		const label = this.content.apercu?.bouton ?? 'Découvrir le système respiratoire';
+		this.tourButton = this.addPanel( { width: 1.25, height: 0.26, variant: 'button' }, TOUR_BUTTON_POS );
+		this.tourButton.setContent( { title: label, variant: 'button' } );
+		this.tourButton.mesh.userData.tour = true;
+		this.addInteractable( this.tourButton.mesh );
+
+		try {
+
+			const body = await createRealBody( { parts: [ 'lungs' ] } );
+			const part = body.parts.lungs;
+			if ( ! part ) return;
+			const model = new THREE.Group();
+			model.name = 'maquette-poumons';
+			model.position.set( MODEL_POS.x, MODEL_POS.y, MODEL_POS.z );
+			model.scale.setScalar( MODEL_SCALE );
+			part.root.position.set( 0, 0, 0 );
+			model.add( part.root );
+
+			const fresnel = float( 1 ).sub( normalView.dot( positionViewDirection ).abs() ).pow( 2.2 );
+			const haloMaterial = new MeshBasicNodeMaterial( { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending } );
+			haloMaterial.colorNode = vec3( 1.0, 0.78, 0.35 );
+			haloMaterial.opacityNode = fresnel.mul( this._haloStrength );
+			// Une coque par maillage, à la même place (décalage de profondeur : pas de scintillement).
+			haloMaterial.polygonOffset = true;
+			haloMaterial.polygonOffsetFactor = - 2;
+			haloMaterial.polygonOffsetUnits = - 2;
+			const meshes = [];
+			part.root.traverse( ( object ) => { if ( object.isMesh ) meshes.push( object ); } );
+			for ( const mesh of meshes ) {
+
+				const shell = new THREE.Mesh( mesh.geometry, haloMaterial );
+				shell.name = 'halo-survol';
+				shell.renderOrder = 5;
+				mesh.add( shell );
+
+			}
+			this._halo = haloMaterial;
+
+			model.userData.customHover = true; // le niveau gère le survol (halo + curseur main)
+			model.userData.tour = true;
+			this.group.add( model );
+			this.addInteractable( model );
+			this.lungsModel = model;
+
+		} catch ( error ) {
+
+			console.warn( '[Poumons] Maquette des poumons indisponible :', error.message ?? error );
+
+		}
+
+	}
+
+	/** Pendant la visite, aucun objet du niveau n'est pointable (LevelManager les retire). */
+	getInteractables() {
+
+		return this.touring ? [] : super.getInteractables();
 
 	}
 
@@ -246,6 +336,11 @@ export class LungsLevel extends BaseLevel {
 
 	onStart() {
 
+		this._tourOffs.push(
+			this.eventBus.on( EVENTS.LUNGS_TOUR_STARTED, () => this._setTouring( true ) ),
+			this.eventBus.on( EVENTS.LUNGS_TOUR_ENDED, () => this._setTouring( false ) )
+		);
+
 		this.mainPanel.setContent( { title: this.content.intro.titre, body: this.content.intro.texte, variant: 'info' } );
 		this._setButton( 'startExploration', 'Explorer' );
 
@@ -274,6 +369,14 @@ export class LungsLevel extends BaseLevel {
 	 * @param {THREE.Object3D} object
 	 */
 	onSelect( object ) {
+
+		if ( this.touring ) return;
+		if ( object.userData.tour ) {
+
+			this.eventBus.emit( EVENTS.LUNGS_TOUR_REQUESTED, { source: object === this.lungsModel ? 'poumons' : 'bouton' } );
+			return;
+
+		}
 
 		if ( object === this.button.mesh ) return this._onButton( this.button.mesh.userData.action );
 
@@ -520,7 +623,27 @@ export class LungsLevel extends BaseLevel {
 
 	}
 
+	_setTouring( touring ) {
+
+		this.touring = touring;
+		this.group.visible = ! touring;
+		if ( touring && this.lungsModel ) this.lungsModel.userData.hovered = false;
+		setHandCursor( false );
+
+	}
+
 	onUpdate( delta, elapsed ) {
+
+		// Maquette : respiration, et halo + curseur « main » au survol.
+		if ( this.lungsModel ) {
+
+			const hovered = Boolean( this.lungsModel.userData.hovered ) && ! this.touring;
+			this._haloStrength.value += ( ( hovered ? 1 : 0 ) - this._haloStrength.value ) * Math.min( 1, delta * 10 );
+			updateBreath( elapsed ); // la maquette respire par sa matière TSL
+			this.lungsModel.scale.setScalar( MODEL_SCALE * ( hovered ? 1.06 : 1 ) );
+			if ( hovered !== this._handCursor ) setHandCursor( ( this._handCursor = hovered ) );
+
+		}
 
         this.capillaryCells?.update(delta);
 
@@ -580,6 +703,13 @@ export class LungsLevel extends BaseLevel {
 
 	onDispose() {
 
+		for ( const off of this._tourOffs ) off();
+		this._tourOffs = [];
+		setHandCursor( false );
+		this.lungsModel = null;
+		this._halo = null;
+		this.tourButton = null;
+
         if (this.capillaryCells) {
             this.group.remove(this.capillaryCells.mesh, this.capillaryCells.plateletMesh);
             this.capillaryCells.dispose();
@@ -592,6 +722,14 @@ export class LungsLevel extends BaseLevel {
 		this._flash.clear();
 
 	}
+
+}
+
+/** Curseur « main » sur l'objet pointé : le réticule du mode bureau change d'aspect. */
+function setHandCursor( on ) {
+
+	if ( typeof document === 'undefined' ) return;
+	document.getElementById( 'reticle' )?.classList.toggle( 'is-hand', on );
 
 }
 

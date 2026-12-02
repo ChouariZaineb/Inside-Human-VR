@@ -140,8 +140,8 @@ src/
 │   ├── models/             Modèles 3D .glb, et draco/ (décodeur Draco de Three.js)
 │   ├── missions/           missions.json : textes, explications et missions de chaque organe
 │   ├── icons/              Icônes de l'application
-│   └── audio/              Sons
-├── pages/                  Pages d'essai des visuels (atlas, biologie, body, organs, xray)
+│   └── audio/              Sons, et narration/ (narration de la visite des poumons, lungs-01.mp3 … lungs-09.mp3)
+├── pages/                  Pages d'essai des visuels (atlas, biologie, body, circulation, lungs-tour, organs, xray)
 ├── styles/                 styles.css
 └── scripts/                Tout le JavaScript de l'application (.mjs)
     ├── main.mjs, pwa.mjs   Point d'entrée et enregistrement du Service Worker
@@ -152,13 +152,14 @@ src/
     ├── data/               État du jeu et sauvegarde (GameState, Storage)
     ├── shaders/            Shaders TSL
     ├── debug/              Scène de test du moteur
+    ├── ui/                 Panneaux de la visite guidée des poumons (TourPanel) et thème visuel commun (theme)
     ├── pages/              Scripts des pages de src/pages/
     └── tests/              Tests unitaires (*.test.mjs) et de bout en bout (e2e/*.spec.mjs)
 ```
 
 | Dossier | Pourquoi |
 |---|---|
-| `src/index.html`, `src/pages/` | Les pages HTML. Le build construit l'accueil et les 5 pages d'essai (`build.rollupOptions.input`). |
+| `src/index.html`, `src/pages/` | Les pages HTML. Le build construit l'accueil et les 7 pages d'essai (`build.rollupOptions.input`). |
 | `src/sw.mjs`, `src/manifest.webmanifest` | Restent à la racine de `src/`, donc à la racine du site : la portée d'un Service Worker est limitée au dossier d'où il est servi, il doit être à la racine pour contrôler toute l'application. |
 | `src/assets/` | Remplace l'ancien dossier `public/`. Ces fichiers sont chargés par leur nom pendant l'exécution (`assets/models/heart.glb`, `assets/missions/missions.json`, décodeur Draco) : leur adresse doit rester fixe. Le plugin `inside-human-static-files` de `vite.config.mjs` les sert sans transformation en développement et les copie tels quels dans `dist/` au build. |
 | `src/scripts/` | Tout le code JavaScript, rangé par rôle (moteur, systèmes, niveaux…). Les noms des fichiers qui exportent une classe sont en PascalCase (`Engine.mjs`). |

@@ -125,7 +125,8 @@ Inside-Human-VR/
 │   │   │   └── missions.json     Textes, explications et missions de chaque organe → Melek
 │   │   ├── icons/                Icônes de l'application                   → Zaineb
 │   │   └── audio/                Sons (CC0)                                → Yessmine
-│   ├── pages/                    Pages d'essai : atlas, biologie, body, organs, xray → Yessmine
+│   │       └── narration/        Narration de la visite des poumons (lungs-01.mp3 … lungs-09.mp3) → Yessmine
+│   ├── pages/                    Pages d'essai : atlas, biologie, body, circulation, lungs-tour, organs, xray → Yessmine
 │   ├── styles/
 │   │   └── styles.css            Styles de la page d'accueil               → Zaineb, puis Melek
 │   └── scripts/                  Tout le JavaScript de l'application (.mjs)
@@ -149,6 +150,7 @@ Inside-Human-VR/
 │       ├── shaders/              Shaders TSL (bloodFlow, tissuePulse, breathing, neuronSignal) → Yessmine
 │       ├── levels/               BaseLevel, HeartLevel, BrainLevel → Melek ; LungsLevel → Zaineb
 │       ├── data/                 GameState (machine à états, score), Storage (IndexedDB) → Melek
+│       ├── ui/                   Panneaux de la visite guidée (TourPanel) et thème visuel (theme) → Yessmine
 │       ├── pages/                Scripts des pages d'essai de src/pages/   → Yessmine
 │       └── tests/                Tests unitaires (*.test.mjs, Melek) et de bout en bout (e2e/, Zaineb)
 ├── README.md, CREDITS.md, ATTRIBUTION.md  Présentation, licences des ressources

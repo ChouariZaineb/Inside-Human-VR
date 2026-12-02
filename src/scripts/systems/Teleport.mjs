@@ -69,6 +69,13 @@ export class Teleport {
 	 * Remplace les points de téléportation affichés.
 	 * @param {TeleportPoint[]} points
 	 */
+	/** Points actuellement proposés (pour les rendre après une visite guidée). @returns {Object[]} */
+	get points() {
+
+		return this._markers.map( ( marker ) => marker.point );
+
+	}
+
 	setPoints( points ) {
 
 		this.clear();
