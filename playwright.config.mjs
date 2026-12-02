@@ -17,10 +17,11 @@
  */
 import { defineConfig } from '@playwright/test';
 import fs from 'fs';
+import path from 'path';
 
 // Le projet passe en HTTPS si un certificat mkcert existe (voir vite.config.mjs).
 const hasCertificate = [ 'certs', 'certificates' ].some( ( dir ) =>
-	fs.existsSync( dir ) && fs.readdirSync( dir ).some( ( file ) => file.endsWith( '-key.pem' ) ) );
+	fs.existsSync( path.resolve( import.meta.dirname, dir ) ) && fs.readdirSync( path.resolve( import.meta.dirname, dir ) ).some( ( file ) => file.endsWith( '-key.pem' ) ) );
 const protocol = hasCertificate ? 'https' : 'http';
 
 const localDev = process.env.INSIDE_HUMAN_LOCAL === '1';
@@ -30,7 +31,8 @@ const pagesBase = '/Inside-Human-VR/';
 export const DEV_URL = localDev ? 'http://127.0.0.1:5180' : `${protocol}://localhost:5173`;
 export const PREVIEW_URL = localDev ? DEV_URL : `${protocol}://localhost:4173${pagesBase}`;
 const e2eURL = `${protocol}://localhost:4174${pagesBase}`;
-const e2eOutDir = 'node_modules/.cache/inside-human-e2e';
+// Vite résout outDir par rapport à sa racine src/.
+const e2eOutDir = '../node_modules/.cache/inside-human-e2e';
 
 // WebGPU est obligatoire : sous Windows et macOS, on utilise le Chrome installé (vraie carte graphique) ;
 // sous Linux (machine d'intégration continue), WebGPU passe par SwiftShader (rendu logiciel).
@@ -39,7 +41,9 @@ const args = [ '--enable-unsafe-webgpu' ];
 if ( linux ) args.push( '--enable-features=Vulkan', '--use-vulkan=swiftshader', '--use-angle=swiftshader', '--disable-vulkan-surface' );
 
 export default defineConfig( {
-	testDir: './tests/e2e',
+	// Les tests sont rangés avec les scripts de l'application ; les serveurs sont lancés depuis la racine
+	// (vite.config.mjs fixe root: 'src').
+	testDir: './src/scripts/tests/e2e',
 	// Plus de temps sur les serveurs d'intégration continue (2 processeurs, WebGPU en rendu logiciel).
 	timeout: process.env.CI ? 180_000 : 90_000,
 	expect: { timeout: 15_000 },

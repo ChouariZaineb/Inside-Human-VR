@@ -6,11 +6,11 @@ Les modèles externes utilisent les licences indiquées ci-dessous. Le volet « 
 ## Modèles 3D
 | Élément | Origine | Licence |
 |---|---|---|
-| Cœur anatomique (ventricules, oreillettes, gros vaisseaux, coronaires) | Généré par code (`src/systems/ProceduralHeart.mjs`) | Création du projet |
+| Cœur anatomique (ventricules, oreillettes, gros vaisseaux, coronaires) | Généré par code (`src/scripts/systems/ProceduralHeart.mjs`) | Création du projet |
 | Corps humain, cage thoracique et poumons de démonstration | Générés par code (`XrayBody.mjs`, `LungsModel.mjs`) | Création du projet |
 | Schémas vasculaires et réseau de branches | Générés par code (`CardiacCircuit.mjs`, `HeartAtlas.mjs`) | Création du projet |
-| Poumons, bronches, circulation pulmonaire | Générés par code (`src/systems/LungsModel.mjs`) | Création du projet |
-| Cerveau, cervelet, neurones | Générés par code (`src/systems/BrainModel.mjs`) | Création du projet |
+| Poumons, bronches, circulation pulmonaire | Générés par code (`src/scripts/systems/LungsModel.mjs`) | Création du projet |
+| Cerveau, cervelet, neurones | Générés par code (`src/scripts/systems/BrainModel.mjs`) | Création du projet |
 | Squelette (`skeleton.glb`) | « Skeleton » par Huargenn, https://sketchfab.com/3d-models/skeleton-c5c20626d35e4689b2f2d23c5b262171, simplifié | CC BY 4.0 selon l'attribution du projet. La fiche d'origine n'a pas pu être vérifiée lors de l'audit. |
 | Poumons (`lungs.glb`) | « Realistic Human Lungs » par neshallads, https://sketchfab.com/3d-models/realistic-human-lungs-ce09f4099a68467880f46e61eb9a3531, simplifié | CC BY 4.0 |
 | Cerveau (`brain.glb`) | « Brain » par maheshshinde777, https://sketchfab.com/3d-models/brain-735ca31a3b22433281e6fa9606792faa, simplifié | CC BY 4.0 |
@@ -19,7 +19,7 @@ Les modèles externes utilisent les licences indiquées ci-dessous. Le volet « 
 | Vaisseaux sanguins (`vessels.glb`) | « Angiology » par Z-Anatomy, d'après BodyParts3D, https://sketchfab.com/3d-models/angiology-0caae8f894cc40b69f3f78adf14b9665, modifié (artères et veines seulement, simplifié) | CC BY-SA 4.0 |
 | Globule rouge, plaquette, O₂ et CO₂ | Quatre GLB générés par l'équipe (`tools/blender/build_biology.py`), avec des formes de secours dans le code | Création du projet |
 
-Les organes et vaisseaux viennent des fichiers `.glb` de `public/assets/models/`. La simplification et la compression Draco
+Les organes et vaisseaux viennent des fichiers `.glb` de `src/assets/models/`. La simplification et la compression Draco
 dépendent du fichier. Le battement, la respiration et la couleur
 du sang sont animés par code et par shaders. Les éléments « Générés par code » ci-dessus sont des formes de secours ou des schémas.
 
@@ -30,8 +30,8 @@ Attribution amont pour les vaisseaux : [BodyParts3D, © The Database Center for 
 
 ## Sons
 Narration de la visite des poumons : fichiers générés avec la voix Windows « Microsoft Hortense » (`tools/narration/generer-narration.ps1`) ; droits de diffusion à vérifier, ou à remplacer par une voix de l'équipe.
-Les effets sonores sont synthétisés par code (Web Audio API, `src/core/AudioManager.mjs`).
-La voix des explications est la synthèse vocale du navigateur (Web Speech API, `src/core/Voice.mjs`).
+Les effets sonores sont synthétisés par code (Web Audio API, `src/scripts/core/AudioManager.mjs`).
+La voix des explications est la synthèse vocale du navigateur (Web Speech API, `src/scripts/core/Voice.mjs`).
 
 | Fichier | Titre | Auteur | Licence | Lien |
 |---|---|---|---|---|

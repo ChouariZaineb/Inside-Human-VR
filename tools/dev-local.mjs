@@ -3,7 +3,7 @@ import { readFile, realpath } from 'node:fs/promises';
 import { extname, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const root = await realpath(fileURLToPath(new URL('..', import.meta.url)));
+const root = await realpath(fileURLToPath(new URL('../src/', import.meta.url)));
 const port = Number(process.argv[2] ?? 5180);
 const types = {
   '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8',
@@ -22,19 +22,17 @@ createServer(async (req, res) => {
     }
     const pathname = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
     const name = pathname === '/' ? 'index.html' : pathname.slice(1);
-    const source = name.startsWith('src/') || name.startsWith('sandbox/');
-    const entry = name === 'index.html' || name === 'styles.css';
-    const base = source || entry ? root : resolve(root, 'public');
-    const file = await realpath(resolve(base, name));
-    const path = relative(base, file).split(sep).join('/');
-    const allowed = source ? /^(src|sandbox)\//.test(path) : entry ? path === name : !path.startsWith('..');
+    const file = await realpath(resolve(root, name));
+    const path = relative(root, file).split(sep).join('/');
+    const allowed = /^(assets|pages|scripts|styles)\//.test(path)
+      || ['index.html', 'sw.mjs', 'manifest.webmanifest'].includes(path);
     if (!allowed || path.split('/').some((part) => part.startsWith('.'))) {
       res.writeHead(404).end();
       return;
     }
     const extension = extname(file);
     const content = await readFile(file);
-    const body = source && extension === '.mjs'
+    const body = path.startsWith('scripts/') && extension === '.mjs'
       ? Buffer.concat([Buffer.from('import.meta.env = { BASE_URL: "/", DEV: true, PROD: false, MODE: "development", SSR: false };\n'), content])
       : content;
     res.writeHead(200, {
