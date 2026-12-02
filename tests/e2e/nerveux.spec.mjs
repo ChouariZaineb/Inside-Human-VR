@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { aim, enterVR, installQuest3, openApp, press, worldPosition } from './helpers.mjs';
+import { aim, enterDesktop, enterVR, installQuest3, openApp, press, selectAtReticle, worldPosition } from './helpers.mjs';
 
 async function openBrain(page) {
   await openApp(page);
@@ -13,19 +13,9 @@ test('nerveux : atlas, neurone et réflexe en WebGPU au réticule', async ({ pag
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await openBrain(page);
-  await page.getByRole('button', { name: /Mode bureau/ }).click();
-  await expect.poll(() => page.evaluate(() => window.app.desktop.isLocked)).toBe(true);
+  await enterDesktop(page);
   const target = (name) => `window.app.levels.current.controls['${name}']?.mesh ?? window.app.levels.current.atlas[window.app.levels.current.view].targets.find(o => o.name === 'nerveux-${name}')`;
-  const select = async (name) => {
-    const expression = target(name);
-    await page.evaluate((expr) => {
-      const { engine } = window.app;
-      engine.camera.lookAt(eval(expr).getWorldPosition(engine.camera.position.clone()));
-    }, expression);
-    await expect.poll(() => page.evaluate((expr) => window.app.interaction._hits.get('desktop')?.object === eval(expr), expression)).toBe(true);
-    await page.mouse.down();
-    await page.mouse.up();
-  };
+  const select = (name) => selectAtReticle(page, target(name));
   const measures = [];
   const capture = async (name) => {
     measures.push(await page.evaluate(async (label) => {

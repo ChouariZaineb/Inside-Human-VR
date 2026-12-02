@@ -1,10 +1,10 @@
 import { test, expect } from '@playwright/test';
-import { aim, enterVR, installQuest3, openApp, press, worldPosition } from './helpers.mjs';
+import { aim, enterDesktop, enterVR, installQuest3, openApp, press, selectAtReticle, worldPosition } from './helpers.mjs';
 
 test('cœur : le rendu, les vues anatomiques et le zoom préservent la mission et le score', async ({ page }, testInfo) => {
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
-  await page.goto('/');
+  await page.goto('./');
   await expect.poll(() => page.evaluate(() => window.app?.levels?.currentId), { timeout: 30_000 }).toBe('home');
   await page.evaluate(async () => {
     await window.app.levels.load('heart');
@@ -80,25 +80,15 @@ test('cœur : le rendu, les vues anatomiques et le zoom préservent la mission e
 });
 
 test('cœur : le réticule et le clic en mode bureau activent le zoom', async ({ page }) => {
-  await openApp(page, '/?level=heart');
-  await page.getByRole('button', { name: /Mode bureau/ }).click();
-  await expect.poll(() => page.evaluate(() => window.app.desktop.isLocked)).toBe(true);
-  await page.evaluate(() => {
-    const { engine, levels } = window.app;
-    const camera = engine.camera;
-    const button = levels.current.zoomButton.mesh;
-    camera.lookAt(button.getWorldPosition(camera.position.clone()));
-  });
-  await expect.poll(() => page.evaluate(() => window.app.interaction._hits.get('desktop')?.object
-    === window.app.levels.current.zoomButton.mesh)).toBe(true);
-  await page.mouse.down();
-  await page.mouse.up();
+  await openApp(page, './?level=heart');
+  await enterDesktop(page);
+  await selectAtReticle(page, 'window.app.levels.current.zoomButton.mesh');
   await expect.poll(() => page.evaluate(() => window.app.levels.current.zoomed)).toBe(true);
 });
 
 test('cœur : la manette XR sélectionne les commandes et valide la circulation', async ({ page }) => {
   await installQuest3(page);
-  await openApp(page, '/?level=heart');
+  await openApp(page, './?level=heart');
   await enterVR(page);
   const select = async (expression) => {
     await aim(page, 'right', await worldPosition(page, expression));

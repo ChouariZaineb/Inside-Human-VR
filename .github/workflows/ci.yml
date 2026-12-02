@@ -88,6 +88,7 @@ jobs:
         env:
           HEADLESS: '1'
           INSIDE_HUMAN_PREBUILT: '1'
+          INSIDE_HUMAN_E2E_PRODUCTION: '1'
 
       - name: Publier le rapport des tests (captures et traces en cas d'échec)
         if: always()

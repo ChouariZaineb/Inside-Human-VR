@@ -11,6 +11,7 @@
  */
 import fs from 'fs';
 import path from 'path';
+import { expect } from '@playwright/test';
 
 const IWER = fs.readFileSync( path.resolve( 'node_modules/iwer/build/iwer.js' ), 'utf8' );
 
@@ -29,14 +30,41 @@ export async function installQuest3( page ) {
 
 /**
  * Ouvre l'application et attend que le moteur et la scène de départ soient prêts.
- * window.app n'existe qu'en développement (voir src/main.mjs).
+ * window.app est disponible en développement et dans le build e2e.
  * @param {import('@playwright/test').Page} page
  * @param {string} [url='/']
  */
-export async function openApp( page, url = '/' ) {
+export async function openApp( page, url = './' ) {
 
 	await page.goto( url );
 	await page.waitForFunction( () => window.app && window.app.levels && window.app.levels.currentId !== null, null, { timeout: 30_000 } );
+
+}
+
+export async function enterDesktop( page ) {
+
+	// Les tests pilotent la pose directement. Les mouvements natifs asynchrones
+	// du pointeur ne doivent pas écraser cette pose après la capture de la souris.
+	await page.evaluate( () => { window.app.desktop.controls.pointerSpeed = 0; } );
+	await page.getByRole( 'button', { name: /Mode bureau/ } ).click();
+	await expect.poll( () => page.evaluate( () => window.app.desktop.isLocked ) ).toBe( true );
+	await expect( page.locator( '#reticle' ) ).toBeVisible();
+
+}
+
+export async function selectAtReticle( page, expression ) {
+
+	await page.evaluate( ( expr ) => {
+
+		const { camera } = window.app.engine;
+		camera.lookAt( eval( expr ).getWorldPosition( camera.position.clone() ) );
+
+	}, expression );
+	await expect.poll( () => page.evaluate( ( expr ) =>
+		window.app.interaction._hits.get( 'desktop' )?.object === eval( expr ), expression ),
+	`Le rayon du réticule doit toucher ${ expression }` ).toBe( true );
+	await page.mouse.down();
+	await page.mouse.up();
 
 }
 
