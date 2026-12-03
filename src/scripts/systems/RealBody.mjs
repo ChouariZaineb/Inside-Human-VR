@@ -17,6 +17,7 @@ import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { lungTissueMaterial } from '../shaders/lungTissue.mjs';
 import { updateBreath } from '../shaders/breathing.mjs';
 import { createLungInterior } from './LungInterior.mjs';
+import { disposeSceneResources } from '../core/disposeSceneResources.mjs';
 
 /**
  * Réglages de chaque partie (en mètres, repère du corps de 1,8 m).
@@ -156,6 +157,11 @@ export async function createRealBody({ base = import.meta.env?.BASE_URL ?? './',
         p.root.rotation.y = e * Math.sin(t * 0.6) * 0.4;               // en vue éclatée, les organes tournent doucement
       }
     },
-    dispose() { lungInterior?.dispose(); group.traverse((o) => { o.geometry?.dispose(); [].concat(o.material ?? []).forEach((m) => m.dispose()); }); group.removeFromParent(); },
+    dispose() {
+      lungInterior?.dispose();
+      disposeSceneResources(group);
+      group.removeFromParent();
+      group.clear();
+    },
   };
 }

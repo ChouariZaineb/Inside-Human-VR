@@ -56,6 +56,14 @@ jobs:
       - name: Construire la version de production (dossier dist/)
         run: npm run build
 
+      - name: Conserver le build de production
+        uses: actions/upload-artifact@v7
+        with:
+          name: inside-human-vr-dist
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14
+
   # 2. Tests de bout en bout dans un vrai Chromium, avec un casque Meta Quest 3 simulé (iwer).
   e2e:
     name: Tests de bout en bout (Playwright + VR simulée)
@@ -78,11 +86,19 @@ jobs:
       - name: Installer Chromium pour Playwright
         run: npx playwright install --with-deps chromium
 
+      - name: Récupérer le build de production
+        uses: actions/download-artifact@v8
+        with:
+          name: inside-human-vr-dist
+          path: dist/
+
       - name: Lancer les tests de bout en bout
         # Sous Linux, WebGPU passe par SwiftShader (rendu logiciel) : voir playwright.config.mjs.
         run: npm run test:e2e
         env:
           HEADLESS: '1'
+          INSIDE_HUMAN_PREBUILT: '1'
+          INSIDE_HUMAN_E2E_PRODUCTION: '1'
 
       - name: Publier le rapport des tests (captures et traces en cas d'échec)
         if: always()
@@ -111,20 +127,11 @@ jobs:
       group: pages
       cancel-in-progress: false
     steps:
-      - name: Récupérer le code
-        uses: actions/checkout@v7
-
-      - name: Installer Node.js 26.13.1 LTS (« Lithium »)
-        uses: actions/setup-node@v7
+      - name: Récupérer le build validé par Playwright
+        uses: actions/download-artifact@v8
         with:
-          node-version: 26.13.1
-          cache: npm
-
-      - name: Installer les dépendances
-        run: npm ci
-
-      - name: Construire la version de production (dossier dist/)
-        run: npm run build
+          name: inside-human-vr-dist
+          path: dist/
 
       - name: Préparer GitHub Pages
         uses: actions/configure-pages@v6

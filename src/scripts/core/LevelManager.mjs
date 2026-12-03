@@ -115,17 +115,20 @@ export class LevelManager {
 		if ( id !== this.homeId && ! this.gameState.isUnlocked( id ) ) {
 			throw new Error( `LevelManager : niveau « ${id} » encore verrouillé` );
 		}
-		if ( this._loading ) await this._loading;
-
-		this._loading = this._doLoad( id );
+		// Chaque demande rejoint la file avant d'attendre. Plusieurs appels pendant
+		// le même chargement ne peuvent ainsi pas construire des niveaux en parallèle.
+		const previous = this._loading;
+		const loading = ( previous ? previous.catch( () => {} ) : Promise.resolve() )
+			.then( () => this._doLoad( id ) );
+		this._loading = loading;
 
 		try {
 
-			return await this._loading;
+			return await loading;
 
 		} finally {
 
-			this._loading = null;
+			if ( this._loading === loading ) this._loading = null;
 
 		}
 

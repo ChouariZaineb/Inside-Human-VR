@@ -63,7 +63,7 @@ accessibles dans la console du navigateur via `window.app` (`app.engine`, `app.t
 
 ```
 npm test                 # tests unitaires (progression, Melek)
-npm run test:e2e         # 13 tests de bout en bout : WebGPU, VR simulée (Meta Quest 3), interactions, PWA hors ligne
+npm run test:e2e         # 24 tests de bout en bout : WebGPU, VR simulée, missions anatomiques et PWA hors ligne
 npm run test:e2e:report  # rapport HTML du dernier passage
 ```
 

@@ -333,7 +333,7 @@ else {
 }
 
 // 6. Compteur d'images/s, seulement en développement (retiré du build).
-if ( import.meta.env.DEV ) {
+if ( import.meta.env?.DEV ) {
 
 	const { default: Stats } = await import( 'three/addons/libs/stats.module.js' );
 	const stats = new Stats();
@@ -341,7 +341,11 @@ if ( import.meta.env.DEV ) {
 	document.body.appendChild( stats.dom );
 	engine.onUpdate( () => stats.update() );
 
-	// Accès depuis la console du navigateur pour déboguer : window.app.engine, etc.
+}
+
+// Le build de test conserve l'accès aux objets de scène sans activer les outils de développement.
+if ( import.meta.env?.DEV || import.meta.env?.MODE === 'e2e' ) {
+
 	window.app = { lungsTour: () => lungsTour, engine, xr, desktop, interaction, teleport, manipulation, levels, gameState, persistence, audio, fx, voice };
 
 }

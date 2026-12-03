@@ -18,6 +18,7 @@ import * as THREE from 'three/webgpu';
 import { eventBus as defaultBus, EVENTS } from '../systems/EventBus.mjs';
 import { gameState as defaultGameState } from '../data/GameState.mjs';
 import { UIPanel } from '../systems/UIPanel.mjs';
+import { disposeSceneResources } from '../core/disposeSceneResources.mjs';
 
 /** Chemin de missions.json, compatible avec le « base » de Vite (GitHub Pages). */
 const CONTENT_PATH = 'assets/missions/missions.json';
@@ -79,8 +80,13 @@ export class BaseLevel {
     if (this.loaded) return;
     this.content ??= await loadLevelContent(this.id);
     this.scene.add(this.group);
-    await this.onLoad();
-    this.loaded = true;
+    try {
+      await this.onLoad();
+      this.loaded = true;
+    } catch (error) {
+      this.dispose();
+      throw error;
+    }
   }
 
   /** Démarre le niveau. */
@@ -101,7 +107,22 @@ export class BaseLevel {
   update(delta, elapsed) {
     if (!this.active) return;
     for (const panel of this.panels) panel.update(this.camera);
+    const transition = this._transition;
+    if (transition) {
+      transition.elapsed += delta;
+      const remaining = Math.max(0, 1 - transition.elapsed / 0.18);
+      transition.object.scale.copy(transition.scale).multiplyScalar(1 - 0.035 * remaining ** 2);
+      if (remaining === 0) this._transition = null;
+    }
     this.onUpdate(delta, elapsed);
+  }
+
+  /** Anime l'apparition du modèle tout en gardant la caméra et les panneaux fixes. */
+  revealView(object) {
+    if (this._transition) this._transition.object.scale.copy(this._transition.scale);
+    const scale = object.scale.clone();
+    this._transition = { object, scale, elapsed: 0 };
+    object.scale.multiplyScalar(0.965);
   }
 
   /** Libère la mémoire : un seul organe doit rester chargé à la fois. */
@@ -110,14 +131,10 @@ export class BaseLevel {
     this._unsubscribe?.();
     this._unsubscribe = null;
     this.onDispose();
-    this.group.traverse((obj) => {
-      obj.geometry?.dispose();
-      for (const mat of [].concat(obj.material ?? [])) {
-        mat.map?.dispose();
-        mat.dispose();
-      }
-    });
+    this._transition = null;
+    disposeSceneResources(this.group);
     this.scene.remove(this.group);
+    this.group.clear();
     this.panels = [];
     this._interactables = [];
     this.loaded = false;

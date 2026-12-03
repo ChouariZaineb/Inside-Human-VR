@@ -19,7 +19,7 @@ const THEMES = {
   info: { bg: 'rgba(8, 24, 48, 0.92)', border: '#4fc3f7', title: '#ffffff', body: '#e3f2fd', footer: '#90caf9' },
   success: { bg: 'rgba(8, 42, 28, 0.92)', border: '#66bb6a', title: '#ffffff', body: '#e8f5e9', footer: '#a5d6a7' },
   error: { bg: 'rgba(56, 14, 14, 0.92)', border: '#ef5350', title: '#ffffff', body: '#ffebee', footer: '#ef9a9a' },
-  button: { bg: 'rgba(20, 90, 160, 0.95)', border: '#ffffff', title: '#ffffff', body: '#ffffff', footer: '#ffffff' },
+  button: { bg: 'rgba(16, 52, 85, 0.97)', border: '#82cef4', title: '#ffffff', body: '#ffffff', footer: '#ffffff' },
 };
 
 /** Pixels de texture par mètre : 640 donne des textes lisibles à 2 m (ENF-06). */
@@ -94,6 +94,9 @@ export class UIPanel {
    * @param {'info'|'success'|'error'|'button'} [content.variant]
    */
   setContent({ title = '', body = '', footer = '', variant = this.variant } = {}) {
+    const previous = this._content;
+    if (previous && previous.title === title && previous.body === body && previous.footer === footer && previous.variant === variant) return;
+    this._content = { title, body, footer, variant };
     this.variant = variant;
     const theme = THEMES[variant] ?? THEMES.info;
     const { ctx, canvas } = this;
@@ -121,11 +124,17 @@ export class UIPanel {
 
     // Titre
     if (title) {
-      const titleSize = variant === 'button' ? Math.round(H * 0.4) : Math.round(H * 0.075);
-      ctx.font = font(titleSize, 'bold');
+      let titleSize = variant === 'button' ? Math.round(H * 0.4) : Math.round(H * 0.075);
       ctx.fillStyle = theme.title;
-      const titleLines = wrapText(ctx, title, maxWidth);
-      const lineH = Math.round(titleSize * 1.2);
+      let titleLines;
+      let lineH;
+      do {
+        ctx.font = font(titleSize, 'bold');
+        titleLines = wrapText(ctx, title, maxWidth);
+        lineH = Math.round(titleSize * 1.2);
+        if (variant !== 'button' || titleLines.length * lineH <= H - 18 || titleSize <= 16) break;
+        titleSize -= 2;
+      } while (true);
       if (variant === 'button') y = Math.round((H - titleLines.length * lineH) / 2);
       for (const line of titleLines) {
         ctx.fillText(line, x, y);
@@ -167,7 +176,7 @@ export class UIPanel {
     if (footer) {
       ctx.font = font(footerSize);
       ctx.fillStyle = theme.footer;
-      ctx.fillText(footer, x, H - pad - footerSize);
+      ctx.fillText(footer, x, H - pad - footerSize, maxWidth);
     }
 
     this.texture.needsUpdate = true;

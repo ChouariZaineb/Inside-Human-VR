@@ -11,7 +11,8 @@
  *             npm run test:e2e:report   (ouvre le rapport HTML du dernier passage)
  *
  * Deux serveurs sont démarrés automatiquement :
- *   - le serveur de développement (port 5173) pour les tests fonctionnels ;
+ *   - Vite en développement (port 5173), ou un build de production dédié aux tests
+ *     (port 4174) avec INSIDE_HUMAN_E2E_PRODUCTION=1, pour les tests fonctionnels ;
  *   - la version de production (npm run build, puis port 4173) pour le test PWA hors ligne.
  */
 import { defineConfig } from '@playwright/test';
@@ -23,8 +24,15 @@ const hasCertificate = [ 'certs', 'certificates' ].some( ( dir ) =>
 	fs.existsSync( path.resolve( import.meta.dirname, dir ) ) && fs.readdirSync( path.resolve( import.meta.dirname, dir ) ).some( ( file ) => file.endsWith( '-key.pem' ) ) );
 const protocol = hasCertificate ? 'https' : 'http';
 
-export const DEV_URL = `${protocol}://localhost:5173`;
-export const PREVIEW_URL = `${protocol}://localhost:4173`;
+const localDev = process.env.INSIDE_HUMAN_LOCAL === '1';
+const prebuilt = process.env.INSIDE_HUMAN_PREBUILT === '1';
+const productionE2E = ! localDev && process.env.INSIDE_HUMAN_E2E_PRODUCTION === '1';
+const pagesBase = '/Inside-Human-VR/';
+export const DEV_URL = localDev ? 'http://127.0.0.1:5180' : `${protocol}://localhost:5173`;
+export const PREVIEW_URL = localDev ? DEV_URL : `${protocol}://localhost:4173${pagesBase}`;
+const e2eURL = `${protocol}://localhost:4174${pagesBase}`;
+// Vite résout outDir par rapport à sa racine src/.
+const e2eOutDir = '../node_modules/.cache/inside-human-e2e';
 
 // WebGPU est obligatoire : sous Windows et macOS, on utilise le Chrome installé (vraie carte graphique) ;
 // sous Linux (machine d'intégration continue), WebGPU passe par SwiftShader (rendu logiciel).
@@ -46,7 +54,7 @@ export default defineConfig( {
 	reporter: [ [ 'list' ], [ 'html', { open: 'never' } ] ],
 
 	use: {
-		baseURL: DEV_URL,
+		baseURL: productionE2E ? e2eURL : DEV_URL,
 		channel: linux ? undefined : 'chrome',
 		headless: process.env.HEADLESS === '1',
 		viewport: { width: 1280, height: 720 },
@@ -56,8 +64,18 @@ export default defineConfig( {
 		trace: 'retain-on-failure'
 	},
 
-	webServer: [
-		{
+	webServer: localDev ? {
+		command: 'node src/assets/models/tools/dev-local.mjs',
+		url: DEV_URL,
+		reuseExistingServer: ! process.env.CI,
+	} : [
+		productionE2E ? {
+			command: `npx vite build --mode e2e --outDir ${e2eOutDir} && npx vite preview --outDir ${e2eOutDir} --base ${pagesBase} --port 4174 --strictPort`,
+			url: e2eURL,
+			ignoreHTTPSErrors: true,
+			reuseExistingServer: false,
+			timeout: 120_000
+		} : {
 			command: 'npx vite --port 5173 --strictPort',
 			url: DEV_URL,
 			ignoreHTTPSErrors: true,
@@ -65,7 +83,7 @@ export default defineConfig( {
 			timeout: 60_000
 		},
 		{
-			command: 'npx vite build && npx vite preview --port 4173 --strictPort',
+			command: `${prebuilt ? '' : 'npx vite build && '}npx vite preview --base ${pagesBase} --port 4173 --strictPort`,
 			url: PREVIEW_URL,
 			ignoreHTTPSErrors: true,
 			reuseExistingServer: ! process.env.CI,

@@ -27,7 +27,8 @@ import { PHASE } from '../data/GameState.mjs';
 import { BloodParticles, preloadBloodModels } from '../systems/Particles.mjs';
 import { EVENTS } from '../systems/EventBus.mjs';
 import { createRealBody } from '../systems/RealBody.mjs';
-import { updateBreath } from '../shaders/breathing.mjs';
+import { createRespiratoryAtlas } from '../systems/RespiratoryAtlas.mjs';
+import { breathRate, updateBreath } from '../shaders/breathing.mjs';
 import { MeshBasicNodeMaterial } from 'three/webgpu';
 import { float, normalView, positionViewDirection, uniform, vec3 } from 'three/tsl';
 
@@ -41,8 +42,14 @@ const ALVEOLUS_RADIUS = 0.9;
 /** Centre de l'arc du capillaire autour de l'alvéole. */
 const CAPILLARY_RADIUS = 1.35;
 
-const PANEL_POS = { x: - 2.1, y: 1.7, z: - 2.4 };
-const BUTTON_POS = { x: - 2.1, y: 0.85, z: - 2.4 };
+const PANEL_POS = { x: - 1.76, y: 1.7, z: - 2.7 };
+const BUTTON_POS = { x: - 1.76, y: 0.85, z: - 2.7 };
+
+const RESPIRATORY_VIEWS = {
+	global: { title: 'Poumons · vue anatomique', body: 'Sélectionne les repères des deux poumons, de la trachée et du diaphragme. Le muscle est représenté par un dôme simplifié qui descend à l’inspiration.' },
+	interior: { title: 'Voies aériennes · schéma', body: 'Suis le flux clair depuis la trachée vers les alvéoles à l’inspiration, puis en sens inverse à l’expiration. L’arbre, les grappes et les capillaires sont schématiques.' },
+	exchange: { title: 'Échanges gazeux · schéma agrandi', body: 'À travers la membrane, l’O₂ va de l’air alvéolaire vers le sang. Le CO₂ passe du sang vers l’alvéole et ressort à l’expiration. Le modèle agrandit les molécules pour les rendre manipulables.' },
+};
 
 /** Maquette cliquable des poumons et bouton de la visite guidée (à droite de la scène). */
 const MODEL_POS = { x: 1.95, y: 1.45, z: - 2.6 };
@@ -99,11 +106,77 @@ export class LungsLevel extends BaseLevel {
 		this._buildCapillaryCells();
 		await this._buildMolecules();
 
+		this.workshop = new THREE.Group();
+		this.workshop.name = 'atelier-échanges-hors-échelle';
+		this.workshop.add( ...[ ...this.group.children ] );
+		this.group.add( this.workshop );
+		this.workshopTargets = new Set( super.getInteractables() );
+		this.demonstration = this.content.mission.molecules.map( ( kind ) => ( {
+			molecule: this.molecules.filter( ( molecule ) => molecule.kind.id === kind.id )[ 1 ],
+			destination: this._slot( kind.vers, 1, true )
+		} ) );
 		await this._buildTourEntry();
 
 		this.mainPanel = this.addPanel( { width: 1.6, height: 1.0 }, PANEL_POS );
 		this.button = this.addPanel( { width: 1.0, height: 0.3, variant: 'button' }, BUTTON_POS );
 		this.addInteractable( this.button.mesh );
+		await this._buildAtlas();
+
+	}
+
+	async _buildAtlas() {
+
+		try {
+			this.atlas = await createRespiratoryAtlas();
+		} catch ( error ) {
+			console.warn( '[Poumons] Vue anatomique indisponible :', error.message );
+		}
+		if ( ! this.atlas ) return;
+		this.atlas.group.position.set( 0.55, 1.7, - 3.35 );
+		this.group.add( this.atlas.group );
+		for ( const marker of this.atlas.markers ) this.addInteractable( marker );
+		this.atlasTools = {};
+		for ( const [ action, x ] of [ [ 'view', - 0.58 ], [ 'zoom', 0.57 ], [ 'rotate', 1.72 ] ] ) {
+			const panel = this.addPanel( { width: 1.06, height: 0.25, variant: 'button' }, { x, y: 0.25, z: - 3.12 } );
+			this.atlasTools[ action ] = panel;
+			panel.mesh.userData.atlasAction = action;
+			this.addInteractable( panel.mesh );
+		}
+		this.atlasTools.rotate.setContent( { title: 'Pivoter de 45°' } );
+		this.breathPanel = this.addPanel( { width: 1.45, height: 0.22, variant: 'button' }, { x: 0.55, y: 3.18, z: - 3.2 } );
+		this._showRespiratoryView( 'global' );
+
+	}
+
+	_showRespiratoryView( view ) {
+
+		if ( this.respiratoryView && view !== 'exchange' && this.respiratoryView !== view ) {
+			this.revealView( this.atlas.group.getObjectByName( 'lungs' ) );
+		}
+		this.respiratoryView = view;
+		this.workshop.visible = view === 'exchange';
+		if ( this.lungsModel ) this.lungsModel.visible = view === 'exchange';
+		const tourPosition = view === 'exchange' ? TOUR_BUTTON_POS : { x: 2.05, y: 1.02, z: - 3.1 };
+		this.tourButton.setPosition( tourPosition.x, tourPosition.y, tourPosition.z );
+		this.atlas.group.visible = view !== 'exchange';
+		if ( this.atlas.group.visible ) this.atlas.setMode( view );
+		this.atlas.group.rotation.y = 0;
+		this._setAtlasZoom( false );
+		this.atlasTools.rotate.mesh.visible = this.atlas.group.visible;
+		this.atlasTools.zoom.mesh.visible = this.atlas.group.visible;
+		this.breathPhase = null;
+		if ( view === 'exchange' ) this.breathPanel.setContent( { title: 'Schéma · hors échelle' } );
+		this.atlasTools.view.setContent( { title: { global: 'Voir l’intérieur', interior: 'Voir les échanges', exchange: 'Voir les poumons' }[ view ] } );
+		this.mainPanel.setContent( RESPIRATORY_VIEWS[ view ] );
+
+	}
+
+	_setAtlasZoom( enabled ) {
+
+		this.atlasZoom = enabled;
+		this.atlas.group.scale.setScalar( enabled ? 5 : 3.8 );
+		this.atlas.group.position.y = enabled ? 1.93 : 1.7;
+		this.atlasTools.zoom.setContent( { title: enabled ? 'Taille initiale' : 'Agrandir' } );
 
 	}
 
@@ -168,7 +241,14 @@ export class LungsLevel extends BaseLevel {
 	/** Pendant la visite, aucun objet du niveau n'est pointable (LevelManager les retire). */
 	getInteractables() {
 
-		return this.touring ? [] : super.getInteractables();
+		if ( this.touring ) return [];
+		const objects = super.getInteractables();
+		if ( ! this.atlas ) return objects;
+		return objects.filter( ( object ) => {
+			if ( this.workshopTargets.has( object ) ) return this.workshop.visible;
+			if ( object.userData.respiratory ) return this.atlas.group.visible && object.visible;
+			return object.visible;
+		} );
 
 	}
 
@@ -341,7 +421,7 @@ export class LungsLevel extends BaseLevel {
 			this.eventBus.on( EVENTS.LUNGS_TOUR_ENDED, () => this._setTouring( false ) )
 		);
 
-		this.mainPanel.setContent( { title: this.content.intro.titre, body: this.content.intro.texte, variant: 'info' } );
+		if ( ! this.atlas ) this.mainPanel.setContent( { title: this.content.intro.titre, body: this.content.intro.texte, variant: 'info' } );
 		this._setButton( 'startExploration', 'Explorer' );
 
 	}
@@ -350,7 +430,9 @@ export class LungsLevel extends BaseLevel {
 
 		if ( this.gameState.phase !== PHASE.ARRIVAL ) return;
 		this.gameState.setPhase( PHASE.EXPLORATION );
-		this.mainPanel.setContent( { title: this.content.exploration.titre, body: this.content.exploration.texte, variant: 'info' } );
+		this.mainPanel.setContent( this.atlas ? RESPIRATORY_VIEWS[ this.respiratoryView ] : {
+			title: this.content.exploration.titre, body: this.content.exploration.texte, variant: 'info'
+		} );
 		this._setButton( 'startMission', 'Lancer la mission' );
 
 	}
@@ -358,6 +440,14 @@ export class LungsLevel extends BaseLevel {
 	beginMission() {
 
 		if ( this.gameState.phase !== PHASE.EXPLORATION ) return;
+		if ( this.atlas ) {
+			this._showRespiratoryView( 'exchange' );
+			this.atlasTools.view.mesh.visible = false;
+		}
+		for ( const { molecule } of this.demonstration ) {
+			molecule.group.position.copy( molecule.home );
+			molecule.group.scale.setScalar( 1 );
+		}
 		this.gameState.setPhase( PHASE.MISSION );
 		this._setButton( null );
 		this._showProgress( this.content.mission.titre, `${this.content.mission.consigne}\nSaisis une molécule (grip ou clic droit) et lâche-la au bon endroit.`, 'info' );
@@ -371,6 +461,18 @@ export class LungsLevel extends BaseLevel {
 	onSelect( object ) {
 
 		if ( this.touring ) return;
+		const action = object.userData.atlasAction;
+		if ( action === 'view' ) return this._showRespiratoryView( { global: 'interior', interior: 'exchange', exchange: 'global' }[ this.respiratoryView ] );
+		if ( action === 'zoom' ) return this._setAtlasZoom( ! this.atlasZoom );
+		if ( action === 'rotate' ) {
+			this.atlas.group.rotation.y = ( this.atlas.group.rotation.y + Math.PI / 4 ) % ( 2 * Math.PI );
+			return;
+		}
+		if ( object.userData.respiratory ) {
+			const [ title, body ] = object.userData.respiratory.content;
+			this.mainPanel.setContent( { title, body, variant: 'info' } );
+			return;
+		}
 		if ( object.userData.tour ) {
 
 			this.eventBus.emit( EVENTS.LUNGS_TOUR_REQUESTED, { source: object === this.lungsModel ? 'poumons' : 'bouton' } );
@@ -634,6 +736,17 @@ export class LungsLevel extends BaseLevel {
 
 	onUpdate( delta, elapsed ) {
 
+		if ( this.touring ) return;
+		if ( this.atlas?.group.visible ) {
+			this.atlas.update( delta, elapsed );
+			const phase = ( elapsed * breathRate.value / 60 ) % 1 < 0.4 ? 'Inspiration' : 'Expiration';
+			if ( phase !== this.breathPhase ) {
+				this.breathPhase = phase;
+				this.breathPanel.setContent( { title: this.respiratoryView === 'interior' ? `${phase} · schéma` : phase } );
+			}
+			for ( const marker of this.atlas.markers ) marker.scale.setScalar( marker.userData.hovered ? 1.35 : 1 );
+			return;
+		}
 		// Maquette : respiration, et halo + curseur « main » au survol.
 		if ( this.lungsModel ) {
 
@@ -684,6 +797,17 @@ export class LungsLevel extends BaseLevel {
 
 		} );
 
+		const phase = this.gameState.phase;
+		if ( this.respiratoryView === 'exchange' && ( phase === PHASE.ARRIVAL || phase === PHASE.EXPLORATION ) ) {
+			this.demonstration.forEach( ( { molecule, destination }, i ) => {
+				if ( molecule.grabbed ) return;
+				const phase = ( elapsed * 0.38 + i * 0.35 ) % 1;
+				const progress = phase * phase * ( 3 - 2 * phase );
+				molecule.group.position.lerpVectors( molecule.home, destination, progress );
+				molecule.group.scale.setScalar( Math.min( 1, 7 * Math.min( phase, 1 - phase ) ) );
+			} );
+		}
+
 		// Les flashs s'estompent (sauf la molécule tenue, qui reste allumée).
 		for ( const [ object, value ] of this._flash ) {
 
@@ -703,6 +827,7 @@ export class LungsLevel extends BaseLevel {
 
 	onDispose() {
 
+		this.atlas?.dispose();
 		for ( const off of this._tourOffs ) off();
 		this._tourOffs = [];
 		setHandCursor( false );
@@ -711,7 +836,8 @@ export class LungsLevel extends BaseLevel {
 		this.tourButton = null;
 
         if (this.capillaryCells) {
-            this.group.remove(this.capillaryCells.mesh, this.capillaryCells.plateletMesh);
+            this.capillaryCells.mesh.removeFromParent();
+            this.capillaryCells.plateletMesh.removeFromParent();
             this.capillaryCells.dispose();
             this.capillaryCells = null;
         }

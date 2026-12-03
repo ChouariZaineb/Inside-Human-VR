@@ -12,6 +12,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { BaseLevel } from './BaseLevel.mjs';
 import { PHASE } from '../data/GameState.mjs';
+import { createNervousAtlas, NERVOUS_VIEWS } from '../systems/NervousAtlas.mjs';
 
 const NODES = [
   { id: 'sensory_neuron', position: [-0.95, 1.5, -3.3], color: 0x4c9cff },
@@ -19,8 +20,10 @@ const NODES = [
   { id: 'motor_neuron', position: [1.95, 1.5, -3.3], color: 0x38d9b4 },
 ];
 
-const PANEL_POS = { x: -2.15, y: 1.8, z: -2.1 };
-const BUTTON_POS = { x: -2.15, y: 0.85, z: -2.1 };
+const PANEL_POS = { x: -1.75, y: 1.75, z: -2.75 };
+const BUTTON_POS = { x: -1.75, y: 0.86, z: -2.75 };
+const NEXT_VIEW = { brain: 'neuron', neuron: 'reflex', reflex: 'brain' };
+const VIEW_LABEL = { brain: 'Voir le cerveau', neuron: 'Voir un neurone', reflex: 'Voir le réflexe' };
 const FLASH = { info: 0x2164cc, success: 0x31ba65, error: 0xeb4545 };
 const SIGNAL_DURATION = 0.9;
 
@@ -89,9 +92,85 @@ export class BrainLevel extends BaseLevel {
     this._signalOrb.visible = false;
     this.group.add(this._signalOrb);
 
+    this.missionScene = new THREE.Group();
+    this.missionScene.name = 'mission-nerveuse';
+    this.missionScene.add(...[...this.group.children]);
+    this.group.add(this.missionScene);
     this.mainPanel = this.addPanel({ width: 1.6, height: 1.0 }, PANEL_POS);
     this.button = this.addPanel({ width: 1.0, height: 0.3, variant: 'button' }, BUTTON_POS);
     this.addInteractable(this.button.mesh);
+    await this._buildAtlas(template);
+    // Les copies partagent les géométries et possèdent leurs propres matériaux.
+    template?.traverse((mesh) => {
+      if (!mesh.isMesh) return;
+      for (const material of [].concat(mesh.material)) material.dispose();
+    });
+  }
+
+  async _buildAtlas(template) {
+    this.atlas = await createNervousAtlas(template);
+    this.display = new THREE.Group();
+    this.display.position.set(0.63, 1.65, -3.45);
+    this.group.add(this.display);
+    for (const id of Object.keys(NEXT_VIEW)) {
+      const view = this.atlas[id];
+      this.display.add(view.group);
+      for (const target of view.targets) this.addInteractable(target);
+    }
+    this.controls = {};
+    for (const [action, x, y] of [['view', -0.57, 0.25], ['zoom', 0.60, 0.25], ['rotate', 1.77, 0.25], ['fire', 2.05, 0.83]]) {
+      const panel = this.addPanel({ width: 1.08, height: 0.25, variant: 'button' }, { x, y, z: -3.2 });
+      panel.mesh.userData.nervousAction = action;
+      this.controls[action] = panel;
+      this.addInteractable(panel.mesh);
+    }
+    this.controls.rotate.setContent({ title: 'Pivoter de 45°' });
+    this.viewLabel = this.addPanel({ width: 1.72, height: 0.24, variant: 'button' }, { x: 0.63, y: 3.16, z: -3.3 });
+    this._showView('brain');
+  }
+
+  _showView(id) {
+    if (this.view && id !== 'mission' && this.view !== id) this.revealView(this.atlas[id].group);
+    this.atlas[this.view]?.reset?.();
+    this.view = id;
+    const mission = id === 'mission';
+    this.missionScene.visible = mission;
+    this.display.visible = !mission;
+    for (const key of Object.keys(NEXT_VIEW)) this.atlas[key].group.visible = key === id;
+    this.display.rotation.y = 0;
+    this._setZoom(false);
+    this.controls.view.mesh.visible = !mission;
+    this.controls.zoom.mesh.visible = id === 'brain' || id === 'neuron';
+    this.controls.rotate.mesh.visible = id === 'brain';
+    this.controls.fire.mesh.visible = id === 'neuron' || id === 'reflex';
+    this.controls.fire.setContent({ title: id === 'reflex' ? 'Stimuler la main' : 'Lancer le signal' });
+    if (mission) {
+      this.viewLabel.setContent({ title: 'Circuit · schéma' });
+      return;
+    }
+    this.controls.view.setContent({ title: VIEW_LABEL[NEXT_VIEW[id]] });
+    const title = id === 'brain' ? (this.atlas.hasBrain ? 'Encéphale · repères' : 'Encéphale · schéma') : id === 'neuron' ? 'Transmission · schéma' : 'Arc réflexe · schéma';
+    this.viewLabel.setContent({ title });
+    const content = id === 'brain' && !this.atlas.hasBrain
+      ? { title: 'Encéphale · schéma de secours', body: 'Explore les repères de cette représentation simplifiée.' }
+      : NERVOUS_VIEWS[id];
+    this.mainPanel.setContent(content);
+  }
+
+  _setZoom(enabled) {
+    this.zoomed = enabled;
+    this.display.scale.setScalar(enabled ? 1.24 : 1);
+    this.display.position.y = enabled && this.view === 'brain' ? 1.87 : 1.65;
+    this.controls.zoom.setContent({ title: enabled ? 'Taille initiale' : 'Agrandir' });
+  }
+
+  getInteractables() {
+    if (!this.atlas) return super.getInteractables();
+    return super.getInteractables().filter((object) => {
+      if (object.userData.elementId) return this.missionScene.visible;
+      if (object.userData.nervousInfo) return object.visible && object.parent.visible && this.display.visible;
+      return object.visible;
+    });
   }
 
   /**
@@ -150,27 +229,18 @@ export class BrainLevel extends BaseLevel {
     this.progress = 0;
     this._signal = null;
     this._signalOrb.visible = false;
-    this.mainPanel.setContent({
-      title: this.content.intro.titre,
-      body: this.content.intro.texte,
-      variant: 'info',
-    });
     this._setButton('explore', 'Explorer');
   }
 
   beginExploration() {
     if (this.gameState.phase !== PHASE.ARRIVAL) return;
     this.gameState.setPhase(PHASE.EXPLORATION);
-    this.mainPanel.setContent({
-      title: this.content.exploration.titre,
-      body: this.content.exploration.texte,
-      variant: 'info',
-    });
     this._setButton('mission', 'Lancer la mission');
   }
 
   beginMission() {
     if (this.gameState.phase !== PHASE.EXPLORATION) return;
+    this._showView('mission');
     this.gameState.setPhase(PHASE.MISSION);
     this.progress = 0;
     this._setButton(null);
@@ -183,6 +253,21 @@ export class BrainLevel extends BaseLevel {
   }
 
   onSelect(object) {
+    const control = object.userData.nervousAction;
+    if (control === 'view') return this._showView(NEXT_VIEW[this.view]);
+    if (control === 'zoom') return this._setZoom(!this.zoomed);
+    if (control === 'rotate') {
+      this.display.rotation.y = (this.display.rotation.y + Math.PI / 4) % (Math.PI * 2);
+      return;
+    }
+    if (control === 'fire' || object.name === 'nerveux-stimulus') {
+      this.atlas[this.view].fire();
+      return;
+    }
+    if (object.userData.nervousInfo) {
+      this.mainPanel.setContent(object.userData.nervousInfo);
+      return;
+    }
     if (object === this.button?.mesh) {
       const action = object.userData.action;
       if (action === 'explore') this.beginExploration();
@@ -284,6 +369,13 @@ export class BrainLevel extends BaseLevel {
   }
 
   onUpdate(delta, elapsed) {
+    if (this.view !== 'mission') {
+      const view = this.atlas[this.view];
+      const step = view.update?.(delta, this.camera);
+      if (step) this.mainPanel.setContent(step);
+      for (const target of view.targets) target.scale.setScalar(target.userData.hovered ? 1.35 : 1);
+      return;
+    }
     for (const [id, value] of this._flashes) {
       if (value <= 0) continue;
       const remaining = Math.max(0, value - delta * 1.5);
