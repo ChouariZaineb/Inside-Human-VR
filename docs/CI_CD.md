@@ -66,9 +66,12 @@ déploiement à la fois, et un déploiement commencé n'est jamais interrompu.
 
 **Pourquoi ça fonctionne sans modification du code :**
 - `vite.config.mjs` utilise `base: './'` : tous les chemins sont relatifs, donc l'application marche dans le sous-dossier `/Inside-Human-VR/` ;
-- `missions.json`, les modèles `.glb` et le décodeur Draco sont chargés avec le chemin de base de Vite (`import.meta.env.BASE_URL`) ;
-- le plugin `inside-human-static-files` copie `src/assets/`, `src/sw.mjs` et `src/manifest.webmanifest` tels quels dans `dist/` :
-  leurs adresses restent les mêmes qu'avant (`/sw.mjs`, `/manifest.webmanifest`, `/assets/models/*.glb`…) ;
+- `missions.json`, les modèles `.glb` et le décodeur Draco (`assets/models/tools/draco/`) sont chargés avec le chemin de base de Vite (`import.meta.env.BASE_URL`) ;
+- le plugin `inside-human-static-files` copie `src/assets/`, `src/sw.mjs` et `src/manifest.webmanifest` tels quels dans `dist/`,
+  sauf `src/assets/models/sandbox/` (pages d'essai, construites par Vite dans `dist/assets/models/sandbox/`) et les outils de
+  `src/assets/models/tools/` (seul `tools/draco/` est publié : jamais de `.blend`, `.py`, `.ps1` ni de script de migration) ;
+  les autres fichiers gardent
+  leurs adresses (`/sw.mjs`, `/manifest.webmanifest`, `/assets/models/*.glb`…) ;
 - le Service Worker est enregistré avec une portée relative (`./sw.mjs`, `scope: './'`) ;
 - GitHub Pages fournit le **HTTPS**, obligatoire pour WebXR et pour le Service Worker.
 

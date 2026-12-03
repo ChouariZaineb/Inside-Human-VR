@@ -110,23 +110,25 @@ Inside-Human-VR/
 │   ├── GUIDE_GIT.md              Méthode de travail Git de l'équipe        → Zaineb
 │   ├── VISUELS.md                Shaders, particules, modèles procéduraux  → Yessmine
 │   └── CAHIER_DES_CHARGES.md     Cahier des charges                        → Yessmine
-├── tools/                      Outils de développement (non publiés sur le site)
-│   ├── blender/                  Script Blender et source .blend des modèles biologiques
-│   ├── migrate-to-mjs.mjs        Passage de tous les fichiers JavaScript en .mjs
-│   └── restructure-src.mjs       Passage à l'arborescence src/ actuelle
 ├── src/                        Tout le code de l'application (racine de Vite)
 │   ├── index.html                Page d'accueil                            → Zaineb, puis Melek
 │   ├── manifest.webmanifest      Manifeste de la PWA (nom, icônes, affichage) → Zaineb
 │   ├── sw.mjs                    Service Worker : cache et hors ligne      → Zaineb
 │   ├── assets/                   Fichiers servis tels quels (ni hachés, ni transformés)
 │   │   ├── models/               Modèles GLB                               → Yessmine
-│   │   │   └── draco/            Décodeur Draco (fichiers tiers de Three.js)
+│   │   │   ├── sandbox/          Pages d'essai, chaque page .html avec son script .mjs :
+│   │   │   │                       atlas, biologie, body, circulation, lungs-tour, organs, xray → Yessmine
+│   │   │   └── tools/            Outils de développement (non publiés sur le site, sauf draco/)
+│   │   │       ├── draco/          Décodeur Draco (fichiers tiers de Three.js), publié avec le site
+│   │   │       ├── blender/        Script Blender et source .blend des modèles biologiques
+│   │   │       ├── narration/      generer-narration.ps1 : narration MP3 de la visite des poumons
+│   │   │       ├── migrate-to-mjs.mjs   Passage en .mjs (déjà exécuté, conservé pour l'historique)
+│   │   │       └── restructure-src.mjs  Passage à l'arborescence src/ (déjà exécuté)
 │   │   ├── missions/
 │   │   │   └── missions.json     Textes, explications et missions de chaque organe → Melek
 │   │   ├── icons/                Icônes de l'application                   → Zaineb
 │   │   └── audio/                Sons (CC0)                                → Yessmine
 │   │       └── narration/        Narration de la visite des poumons (lungs-01.mp3 … lungs-09.mp3) → Yessmine
-│   ├── pages/                    Pages d'essai : atlas, biologie, body, circulation, lungs-tour, organs, xray → Yessmine
 │   ├── styles/
 │   │   └── styles.css            Styles de la page d'accueil               → Zaineb, puis Melek
 │   └── scripts/                  Tout le JavaScript de l'application (.mjs)
@@ -151,7 +153,6 @@ Inside-Human-VR/
 │       ├── levels/               BaseLevel, HeartLevel, BrainLevel → Melek ; LungsLevel → Zaineb
 │       ├── data/                 GameState (machine à états, score), Storage (IndexedDB) → Melek
 │       ├── ui/                   Panneaux de la visite guidée (TourPanel) et thème visuel (theme) → Yessmine
-│       ├── pages/                Scripts des pages d'essai de src/pages/   → Yessmine
 │       └── tests/                Tests unitaires (*.test.mjs, Melek) et de bout en bout (e2e/, Zaineb)
 ├── README.md, CREDITS.md, ATTRIBUTION.md  Présentation, licences des ressources
 ├── package.json, package-lock.json        Dépendances et commandes npm
@@ -161,7 +162,17 @@ Inside-Human-VR/
 ```
 
 Les fichiers de configuration restent à la racine : npm, Vite et Playwright les cherchent à cet endroit.
-`tools/` reste aussi à la racine : ce sont des outils de développement, ils ne doivent pas être publiés sur le site.
+À la demande du superviseur, les pages d'essai et les outils de développement sont rangés sous `src/assets/models/`
+(`sandbox/` et `tools/`). Le build ne publie de `tools/` que le décodeur Draco (`tools/draco/`) : le script Blender,
+le fichier `.blend`, le script de narration et les scripts de migration ne sont jamais copiés dans `dist/`.
+Les pages d'essai s'ouvrent avec `npm run dev`, à l'adresse `/assets/models/sandbox/<page>.html`.
+
+Régénérer les modèles biologiques avec Blender 4.x (depuis la racine du projet) :
+
+```
+blender --background --python src/assets/models/tools/blender/build_biology.py
+```
+
 Détails : [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), section « Arborescence du projet ».
 
 ---
@@ -322,3 +333,4 @@ Sprint 1 : du 4 au 8 novembre 2026 · Sprint 2 : du 9 au 15 novembre 2026.
 | 2026-11-12 | Chouari Zaineb | `feature/ci-cd` | Intégration continue (GitHub Actions, `ci.yml`) : installation, tests unitaires, build et 11 tests de bout en bout à chaque push et pull request | Fait |
 | 2026-11-12 | Chouari Zaineb | `feature/ci-cd` | Déploiement continu (`deploy.yml`) : publication automatique sur GitHub Pages (HTTPS) à chaque fusion dans `main` ; `docs/CI_CD.md` ; badges et lien de démo | Fait |
 | 2026-11-28 | Chouari Zaineb | `feature/restructuration-src` | Arborescence demandée par le superviseur : tout le code dans `src/` (`assets/`, `scripts/`, `pages/`, `styles/`), suppression de `public/`, `sandbox/` et `tests/` (script `tools/restructure-src.mjs`, `git mv`) ; contenu des missions dans `src/assets/missions/missions.json` ; un seul workflow `ci-cd.yml` (build → e2e → déploiement seulement si tous les tests passent), Ubuntu 26.04, Node 26.13.1 LTS ; documentation mise à jour | Fait |
+| 2026-12-03 | Chouari Zaineb | `feature/arborescence-prof` | Arborescence demandée par le superviseur : pages d'essai dans `src/assets/models/sandbox/` (chaque page avec son script), outils de développement dans `src/assets/models/tools/` (`blender/`, `narration/`, scripts de migration) et décodeur Draco dans `src/assets/models/tools/draco/` ; le build ne publie aucun outil, sauf `draco/` | Fait |

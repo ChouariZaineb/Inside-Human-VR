@@ -137,11 +137,14 @@ src/
 ├── manifest.webmanifest    Manifeste de la PWA
 ├── sw.mjs                  Service Worker
 ├── assets/                 Fichiers servis tels quels
-│   ├── models/             Modèles 3D .glb, et draco/ (décodeur Draco de Three.js)
+│   ├── models/             Modèles 3D .glb
+│   │   ├── sandbox/        Pages d'essai des visuels, chaque page .html avec son script .mjs
+│   │   │                   (atlas, biologie, body, circulation, lungs-tour, organs, xray)
+│   │   └── tools/          Outils de développement : draco/ (décodeur Draco de Three.js, publié),
+│   │                       blender/, narration/, scripts de migration (jamais publiés)
 │   ├── missions/           missions.json : textes, explications et missions de chaque organe
 │   ├── icons/              Icônes de l'application
 │   └── audio/              Sons, et narration/ (narration de la visite des poumons, lungs-01.mp3 … lungs-09.mp3)
-├── pages/                  Pages d'essai des visuels (atlas, biologie, body, circulation, lungs-tour, organs, xray)
 ├── styles/                 styles.css
 └── scripts/                Tout le JavaScript de l'application (.mjs)
     ├── main.mjs, pwa.mjs   Point d'entrée et enregistrement du Service Worker
@@ -153,15 +156,15 @@ src/
     ├── shaders/            Shaders TSL
     ├── debug/              Scène de test du moteur
     ├── ui/                 Panneaux de la visite guidée des poumons (TourPanel) et thème visuel commun (theme)
-    ├── pages/              Scripts des pages de src/pages/
     └── tests/              Tests unitaires (*.test.mjs) et de bout en bout (e2e/*.spec.mjs)
 ```
 
 | Dossier | Pourquoi |
 |---|---|
-| `src/index.html`, `src/pages/` | Les pages HTML. Le build construit l'accueil et les 7 pages d'essai (`build.rollupOptions.input`). |
+| `src/index.html`, `src/assets/models/sandbox/` | Les pages HTML. Le build construit l'accueil et les 7 pages d'essai (`build.rollupOptions.input`), publiées dans `dist/assets/models/sandbox/`. Chaque page d'essai est à côté de son script `.mjs`, qui importe le code de `src/scripts/`. |
 | `src/sw.mjs`, `src/manifest.webmanifest` | Restent à la racine de `src/`, donc à la racine du site : la portée d'un Service Worker est limitée au dossier d'où il est servi, il doit être à la racine pour contrôler toute l'application. |
 | `src/assets/` | Remplace l'ancien dossier `public/`. Ces fichiers sont chargés par leur nom pendant l'exécution (`assets/models/heart.glb`, `assets/missions/missions.json`, décodeur Draco) : leur adresse doit rester fixe. Le plugin `inside-human-static-files` de `vite.config.mjs` les sert sans transformation en développement et les copie tels quels dans `dist/` au build. |
+| `src/assets/models/sandbox/`, `src/assets/models/tools/` | Rangés sous `models/` à la demande du superviseur (voir plus bas). Exceptions du plugin `inside-human-static-files` : en développement, `sandbox/` n'est pas servi tel quel (ses pages passent par Vite, pour `import.meta.env` et le CDN Three.js) ; au build, ni `sandbox/` (construit par Vite) ni `tools/` ne sont copiés, sauf `tools/draco/`. |
 | `src/scripts/` | Tout le code JavaScript, rangé par rôle (moteur, systèmes, niveaux…). Les noms des fichiers qui exportent une classe sont en PascalCase (`Engine.mjs`). |
 | `src/scripts/tests/` | Les tests sont à côté du code qu'ils vérifient. Ils ne sont importés par aucune page : ils n'arrivent jamais dans `dist/`. |
 | `src/styles/` | Feuilles de style ; Vite les regroupe et les minifie au build. |
@@ -170,8 +173,13 @@ src/
 
 - `package.json`, `package-lock.json`, `vite.config.mjs`, `playwright.config.mjs`, `.nvmrc` : npm, Vite et Playwright
   cherchent leur configuration à la racine du projet (c'est aussi de là que sont lancées toutes les commandes `npm`).
-- `tools/` : outils de développement (script Blender, scripts de migration). Ils ne font pas partie de l'application
-  et ne doivent pas être publiés sur le site : hors de `src/`, ils ne peuvent pas se retrouver dans `dist/`.
 - `docs/` et les fichiers `.md` : documentation du projet.
 - `.github/workflows/ci-cd.yml` : GitHub Actions ne lit les workflows qu'à cet emplacement.
 - `dist/` (non suivi par git) : résultat du build, publié sur GitHub Pages.
+
+**Pages d'essai et outils de développement sous `src/assets/models/` :** à la demande du superviseur, les pages
+d'essai sont dans `src/assets/models/sandbox/` et tous les outils de développement dans `src/assets/models/tools/`
+(`blender/` : script Blender et source `.blend` ; `narration/` : `generer-narration.ps1` ; scripts de migration
+déjà exécutés, conservés pour l'historique). Le décodeur Draco, chargé par le site, est dans `tools/draco/`.
+Comme `tools/` est maintenant dans `src/`, le build l'exclut explicitement (`isPublished` dans `vite.config.mjs`) :
+il ne publie que `tools/draco/`, et jamais de `.blend`, `.py`, `.ps1` ni de script de migration.
