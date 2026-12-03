@@ -163,8 +163,10 @@ export class LungsTour {
 	 * @param {import('../core/AudioManager.mjs').AudioManager} [options.audio]
 	 * @param {import('./Effects.mjs').Effects} [options.effects]
 	 * @param {HTMLElement} [options.domRoot]
+	 * @param {string} [options.base] - Racine du site pour les modèles et la narration (par défaut : BASE_URL de Vite).
+	 *   La page d'essai lungs-tour.html la fournit, car BASE_URL vaut './' au build et partirait de son dossier.
 	 */
-	constructor( { scene, camera, anchor, chapters, isVR = () => false, eventBus = defaultBus, gameState = null, voice = null, audio = null, effects = null, domRoot } ) {
+	constructor( { scene, camera, anchor, chapters, isVR = () => false, eventBus = defaultBus, gameState = null, voice = null, audio = null, effects = null, domRoot, base } ) {
 
 		this.scene = scene;
 		this.camera = camera;
@@ -176,6 +178,7 @@ export class LungsTour {
 		this.voice = voice;
 		this.audio = audio;
 		this.effects = effects;
+		this.base = base;
 
 		this.active = false;
 		this.paused = false;
@@ -191,7 +194,7 @@ export class LungsTour {
 		this.stage.visible = false;
 
 		/** Explication parlée : narration enregistrée, voix du navigateur ou sous-titres seuls. */
-		this.narration = new Narration( { voice, audio, prefix: 'lungs' } );
+		this.narration = new Narration( { voice, audio, prefix: 'lungs', base } );
 		this._audioState = '';
 
 		this.panel = new TourPanel( { chapters, onAction: ( action, index ) => this._onAction( action, index ), root: domRoot } );
@@ -635,7 +638,7 @@ export class LungsTour {
 	_ensureAssets() {
 
 		if ( this._loading ) return this._loading;
-		this._loading = createRealBody( { parts: [ 'skeleton', 'lungs', 'heart' ] } ).then( ( body ) => {
+		this._loading = createRealBody( { base: this.base, parts: [ 'skeleton', 'lungs', 'heart' ] } ).then( ( body ) => {
 
 			this._body = body;
 			themeBody( body );

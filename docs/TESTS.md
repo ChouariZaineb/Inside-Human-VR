@@ -56,6 +56,8 @@ npx playwright test vr     # lance seulement les tests d'un fichier (ici vr.spec
 - Sous **Windows** et **macOS**, Playwright utilise le **Chrome installé** sur la machine (`channel: 'chrome'`) : rien à télécharger, et WebGPU utilise la vraie carte graphique.
 - Sous **Linux** (machine d'intégration continue), WebGPU passe par SwiftShader (rendu logiciel) : `HEADLESS=1 npm run test:e2e`.
 - Si le dossier `certificates/` contient un certificat mkcert, les tests passent automatiquement en HTTPS.
+- Les pages d'essai des visuels (`src/assets/models/sandbox/`) ne sont pas couvertes par les tests automatiques : on les vérifie
+  à la main avec `npm run dev`, à l'adresse `/assets/models/sandbox/<page>.html` (par exemple `organs.html`, `lungs-tour.html`).
 - En cas d'échec, Playwright garde une **capture d'écran** et une **trace** (`npx playwright show-trace …`) de chaque test raté.
 
 ## 4. Un bug trouvé par les tests

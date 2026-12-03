@@ -22,7 +22,7 @@ const blood = new BloodParticles(curve, { radius: 0.5, count: 1500 });   // + up
 
 ## Pages d'essai (`npm run dev`, puis en https)
 
-- `/pages/xray.html` : corps en « radio » bleu avec circulation (touches 1, 2, 3 = vues).
-- `/pages/atlas.html` : torse et cœur (H = gros plan), bouton *Schéma* pour la circulation simplifiée.
+- `/assets/models/sandbox/xray.html` : corps en « radio » bleu avec circulation (touches 1, 2, 3 = vues).
+- `/assets/models/sandbox/atlas.html` : torse et cœur (H = gros plan), bouton *Schéma* pour la circulation simplifiée.
 
 Ajouter `?webgl` à l'adresse pour forcer le repli WebGL 2. Une erreur de chargement s'affiche dans un encadré rouge.

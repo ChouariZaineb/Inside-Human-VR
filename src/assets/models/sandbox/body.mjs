@@ -1,7 +1,13 @@
-// Banc d'essai « corps réaliste » : /pages/body.html  (?view=exploded · ?focus=lungs · ?cam=x,y,z,tx,ty,tz)
+// Banc d'essai « corps réaliste » : /assets/models/sandbox/body.html  (?view=exploded · ?focus=lungs · ?cam=x,y,z,tx,ty,tz)
 import * as THREE from 'three/webgpu';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { createRealBody } from '../systems/RealBody.mjs';
+import { createRealBody } from '../../../scripts/systems/RealBody.mjs';
+
+// Racine du site, calculée depuis l'adresse de la page (qui est dans assets/models/sandbox/).
+// Au build, import.meta.env.BASE_URL vaut './' (base relative de vite.config.mjs) : les chemins partiraient
+// du dossier de la page (assets/models/sandbox/assets/…) et ne trouveraient ni missions.json ni les modèles.
+// Fonctionne aussi en dev et sous un sous-dossier (GitHub Pages : /Inside-Human-VR/).
+const SITE_ROOT = new URL('../../../', location.href).href;
 
 const q = new URLSearchParams(location.search);
 const renderer = new THREE.WebGPURenderer({ antialias: true, alpha: true });
@@ -18,7 +24,7 @@ scene.add(new THREE.HemisphereLight(0xffffff, 0x444455, 2.2));
 const key = new THREE.DirectionalLight(0xffffff, 2.2); key.position.set(2, 4, 5); scene.add(key);
 const rim = new THREE.DirectionalLight(0x88aaff, 1.0); rim.position.set(-3, 2, -4); scene.add(rim);
 
-const body = await createRealBody({ base: import.meta.env.BASE_URL });
+const body = await createRealBody({ base: SITE_ROOT });
 scene.add(body.group);
 
 const controls = new OrbitControls(camera, renderer.domElement);

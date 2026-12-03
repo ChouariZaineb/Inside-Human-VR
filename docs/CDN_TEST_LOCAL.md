@@ -5,7 +5,7 @@ Cette version de test est issue du commit `a1d0ba2`. Elle ne modifie pas la règ
 ## Fonctionnement
 
 - `vite.config.mjs`: plugin `inside-human-three-cdn` remplaçant les imports Three.js de tous les fichiers `.mjs`/`.js` de `src/` (application et pages d'essai) par des URLs jsDelivr **pendant le dev et le build**.
-- `src/index.html` et `src/pages/*.html`: import map pour les dépendances internes des addons Three.js distants.
+- `src/index.html` et `src/assets/models/sandbox/*.html`: import map pour les dépendances internes des addons Three.js distants.
 - `src/scripts/pwa.mjs`, `src/sw.mjs`: cache limité au domaine jsDelivr et au package `three@0.187.0`.
 - `src/scripts/tests/e2e/cdn.spec.mjs`: vérification des requêtes réseau réellement émises.
 - `src/scripts/tests/e2e/pwa.spec.mjs`: vérification du cache des scripts CDN avant l'essai hors ligne.

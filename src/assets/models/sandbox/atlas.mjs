@@ -1,8 +1,17 @@
-// Banc d'essai « style vidéo » : /pages/atlas.html
+// Banc d'essai « style vidéo » : /assets/models/sandbox/atlas.html
 // Paramètres : ?mode=schema · ?post=1 (vue postérieure) · ?rx=90&ry=0&rz=0 (orientation du heart.glb, en degrés)
 import * as THREE from 'three/webgpu';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { createHeartAtlas } from '../systems/HeartAtlas.mjs';
+import { createHeartAtlas } from '../../../scripts/systems/HeartAtlas.mjs';
+import { preloadBloodModels } from '../../../scripts/systems/Particles.mjs';
+
+// Racine du site, calculée depuis l'adresse de la page (qui est dans assets/models/sandbox/).
+// Au build, import.meta.env.BASE_URL vaut './' (base relative de vite.config.mjs) : les chemins partiraient
+// du dossier de la page (assets/models/sandbox/assets/…) et ne trouveraient ni missions.json ni les modèles.
+// Fonctionne aussi en dev et sous un sous-dossier (GitHub Pages : /Inside-Human-VR/).
+const SITE_ROOT = new URL('../../../', location.href).href;
+// Globules rouges et plaquettes (modèles Blender) : chargés depuis la racine du site, avant que l'atlas les demande.
+preloadBloodModels(SITE_ROOT);
 
 const q = new URLSearchParams(location.search);
 const renderer = new THREE.WebGPURenderer({ antialias: true, alpha: true });
@@ -23,7 +32,7 @@ scene.add(atlas.group);
 
 // Vrai cœur : placer le fichier dans src/assets/models/heart.glb
 const deg = (k) => THREE.MathUtils.degToRad(Number(q.get(k)) || 0);
-atlas.loadHeart('/assets/models/heart.glb', { rotation: [deg('rx'), deg('ry'), deg('rz')] })
+atlas.loadHeart(`${SITE_ROOT}assets/models/heart.glb`, { rotation: [deg('rx'), deg('ry'), deg('rz')] })
   .then(() => console.info('heart.glb chargé', atlas.hasAnimation ? '(animation incluse)' : ''))
   .catch(() => console.info('heart.glb absent : cœur provisoire'));
 

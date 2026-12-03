@@ -40,7 +40,8 @@ export const PARTS = {
   heart:    { url: 'assets/models/heart.glb',    fit: 'y', size: 0.15, rot: [0, Math.PI, 0], inBody: [0.05, 1.32, 0.045], exploded: [-0.75, 1.25, 0.1] },
 };
 
-const loader = new GLTFLoader().setDRACOLoader(new DRACOLoader().setDecoderPath(`${import.meta.env?.BASE_URL ?? './'}assets/models/draco/`));
+const draco = new DRACOLoader().setDecoderPath(`${import.meta.env?.BASE_URL ?? './'}assets/models/tools/draco/`);
+const loader = new GLTFLoader().setDRACOLoader(draco);
 const ease = (t) => t * t * (3 - 2 * t);
 
 async function loadPart(name, cfg, base) {
@@ -106,6 +107,9 @@ function applyTissue(root, match) {
  *   interior : ajoute l'intérieur des poumons (bronches, alvéoles) avec niveaux de détail (LungInterior.mjs)
  */
 export async function createRealBody({ base = import.meta.env?.BASE_URL ?? './', parts = Object.keys(PARTS), skeletonOpacity = 0.55, interior = false } = {}) {
+  // Le décodeur Draco est cherché depuis la même racine que les modèles : les pages d'essai
+  // (assets/models/sandbox/) passent la racine du site ; l'application garde BASE_URL (valeur par défaut).
+  draco.setDecoderPath(`${base}assets/models/tools/draco/`);
   const group = new THREE.Group(); group.name = 'corps-reel';
   const items = {};
   await Promise.all(parts.map(async (name) => {

@@ -3,6 +3,12 @@ import * as THREE from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
+// Racine du site, calculée depuis l'adresse de la page (qui est dans assets/models/sandbox/).
+// Au build, import.meta.env.BASE_URL vaut './' (base relative de vite.config.mjs) : les chemins partiraient
+// du dossier de la page (assets/models/sandbox/assets/…) et ne trouveraient ni missions.json ni les modèles.
+// Fonctionne aussi en dev et sous un sous-dossier (GitHub Pages : /Inside-Human-VR/).
+const SITE_ROOT = new URL('../../../', location.href).href;
+
 const renderer = new THREE.WebGPURenderer({ antialias: true });
 renderer.setSize(innerWidth, innerHeight);
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -29,7 +35,7 @@ const loader = new GLTFLoader();
 let loaded = 0;
 for (const [name, x] of models) {
   try {
-    const model = (await loader.loadAsync(`${import.meta.env.BASE_URL}assets/models/${name}`)).scene;
+    const model = (await loader.loadAsync(`${SITE_ROOT}assets/models/${name}`)).scene;
     model.position.set(x, 0, 0);
     scene.add(model);
     loaded++;

@@ -13,14 +13,14 @@ Branches : `feature/visuels-poumons-cerveau` (semaine 2), `feature/finitions-vid
 | `src/scripts/core/AudioManager.mjs` | Sons synthétisés et spatialisés, réactifs au bus d'événements |
 | `src/scripts/systems/Effects.mjs` | Brouillard, lumières par organe, effets de réussite et d'erreur |
 | `src/scripts/core/Voice.mjs` | Lecture à voix haute (Web Speech API, fr-FR) |
-| `src/pages/organs.html` + `organs.mjs` | Page de test de tout ce qui précède |
+| `src/assets/models/sandbox/organs.html` + `organs.mjs` | Page de test de tout ce qui précède |
 | `docs/marketing/` | Script vidéo, affiche, dossier de presse |
 | `docs/design-notebook/` | Diagrammes de cas d'utilisation et de classes (Mermaid + PNG) |
 
 Les modèles sont **générés par code** (pas de GLB Blender) : aucun fichier lourd, aucune licence à gérer, et les shaders peuvent animer directement la géométrie.
 
 ## Tester
-`npm run dev`, puis ouvrir `/pages/organs.html` (ajouter `?webgl` si WebGPU est indisponible, `?o=brain` pour le cerveau). Boutons : Poumons, Cerveau, Impulsion nerveuse, Réussite, Erreur, Lire à voix haute, Activer le son (un clic est nécessaire pour autoriser le son), Muet (touche M).
+`npm run dev`, puis ouvrir `/assets/models/sandbox/organs.html` (ajouter `?webgl` si WebGPU est indisponible, `?o=brain` pour le cerveau). Boutons : Poumons, Cerveau, Impulsion nerveuse, Réussite, Erreur, Lire à voix haute, Activer le son (un clic est nécessaire pour autoriser le son), Muet (touche M).
 
 ## Intégration (à faire avec Zaineb et Melek — fichiers qui ne sont pas les miens)
 

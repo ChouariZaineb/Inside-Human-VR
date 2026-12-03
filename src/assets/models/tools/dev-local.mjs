@@ -3,7 +3,7 @@ import { readFile, realpath } from 'node:fs/promises';
 import { extname, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const root = await realpath(fileURLToPath(new URL('../src/', import.meta.url)));
+const root = await realpath(fileURLToPath(new URL('../../../', import.meta.url)));
 const port = Number(process.argv[2] ?? 5180);
 const types = {
   '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8',

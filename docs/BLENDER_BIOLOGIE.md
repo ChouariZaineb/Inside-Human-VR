@@ -18,13 +18,13 @@ La **mission principale des poumons** utilise `BloodParticles` (`src/scripts/sys
 2. Depuis la racine du dépôt, dans PowerShell :
 
    ```powershell
-   blender --background --python tools/blender/build_biology.py
+   blender --background --python src/assets/models/tools/blender/build_biology.py
    ```
 
    Si la commande `blender` n'est pas reconnue, lancer l'exécutable avec son chemin complet, par exemple :
 
    ```powershell
-   & 'C:\Program Files\Blender Foundation\Blender 4.5\blender.exe' --background --python tools/blender/build_biology.py
+   & 'C:\Program Files\Blender Foundation\Blender 4.5\blender.exe' --background --python src/assets/models/tools/blender/build_biology.py
    ```
 
 3. Les fichiers créés sont :
@@ -33,10 +33,10 @@ La **mission principale des poumons** utilise `BloodParticles` (`src/scripts/sys
    - `src/assets/models/platelet.glb`
    - `src/assets/models/oxygen_o2.glb`
    - `src/assets/models/carbon_dioxide_co2.glb`
-   - `tools/blender/biologie_source.blend` (source rééditable)
+   - `src/assets/models/tools/blender/biologie_source.blend` (source rééditable, jamais publiée sur le site)
 
 4. Ouvrir le `.blend` dans Blender : vérifier la forme, les matériaux, les dimensions et les normales. La source est générée localement à partir du script, sans fichier externe.
-5. Lancer `npm run dev`, puis ouvrir `/pages/biologie.html` pour inspecter les quatre GLB. Tester les molécules en tournant la caméra.
+5. Lancer `npm run dev`, puis ouvrir `/assets/models/sandbox/biologie.html` pour inspecter les quatre GLB. Tester les molécules en tournant la caméra.
 
 **Important :** ces quatre GLB constituent des modèles de référence créés avec Blender et visibles dans la page de contrôle. La **mission principale** utilise actuellement ses géométries procédurales correspondantes, déjà animées et interactives ; remplacer les instances par des GLB exige une intégration et une validation VR supplémentaires.
 

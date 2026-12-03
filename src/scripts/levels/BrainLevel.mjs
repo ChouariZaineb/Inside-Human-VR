@@ -179,7 +179,7 @@ export class BrainLevel extends BaseLevel {
    */
   async _loadNeuronTemplate() {
     const base = import.meta.env.BASE_URL;
-    const draco = new DRACOLoader().setDecoderPath(`${base}assets/models/draco/`);
+    const draco = new DRACOLoader().setDecoderPath(`${base}assets/models/tools/draco/`);
     try {
       const gltf = await new GLTFLoader().setDRACOLoader(draco).loadAsync(`${base}${NEURON_URL}`);
       const lying = new THREE.Group();
