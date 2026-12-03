@@ -1,7 +1,7 @@
 """Blender 4.x: generate editable biological GLB models.
 
 Run from repository root:
-    blender --background --python tools/blender/build_biology.py
+    blender --background --python src/assets/models/tools/blender/build_biology.py
 Produces four GLB assets and an editable .blend source.
 Uses only Blender built-in APIs, without downloading any assets.
 """
@@ -9,10 +9,13 @@ import bpy
 import math
 from pathlib import Path
 
+# This script lives in src/assets/models/tools/blender/.
+# parents[2] is src/assets/models: the GLB files are written there.
 ROOT = Path(__file__).resolve().parents[2]
-OUT = ROOT / 'src' / 'assets' / 'models'
+OUT = ROOT
 OUT.mkdir(parents=True, exist_ok=True)
-SOURCE = ROOT / 'tools' / 'blender' / 'biologie_source.blend'
+# The editable .blend source stays next to this script.
+SOURCE = Path(__file__).resolve().parent / 'biologie_source.blend'
 
 # Clear factory scene, keeping independent source objects for reproducible exports.
 bpy.ops.object.select_all(action='SELECT')

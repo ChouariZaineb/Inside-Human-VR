@@ -231,7 +231,7 @@ export function createXrayBody({ branches = 1 } = {}) {
     // Remplace le cœur généré par un vrai modèle .glb (ex. /assets/models/heart.glb).
     // height : hauteur du cœur dans la scène · rotation : [rx, ry, rz] en radians · position : décalage local
     async loadRealHeart(url, { height = 1.7, rotation = [0, 0, 0], position = [0, 0, 0] } = {}) {
-      const loader = new GLTFLoader().setDRACOLoader(new DRACOLoader().setDecoderPath(`${import.meta.env.BASE_URL}assets/models/draco/`));
+      const loader = new GLTFLoader().setDRACOLoader(new DRACOLoader().setDecoderPath(`${import.meta.env.BASE_URL}assets/models/tools/draco/`));
       const gltf = await loader.loadAsync(url);
       const model = gltf.scene, wrap = new THREE.Group();
       model.rotation.set(...rotation); wrap.add(model);

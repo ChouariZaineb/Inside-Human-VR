@@ -4,7 +4,7 @@
   "description": "Inside Human VR – voyage immersif à l intérieur du corps humain (WebXR + WebGPU)",
   "scripts": {
     "dev": "vite",
-    "dev:local": "node tools/dev-local.mjs",
+    "dev:local": "node src/assets/models/tools/dev-local.mjs",
     "build": "vite build",
     "preview": "vite preview",
     "test": "node --test \"src/scripts/tests/*.test.mjs\"",

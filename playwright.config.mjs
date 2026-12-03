@@ -65,7 +65,7 @@ export default defineConfig( {
 	},
 
 	webServer: localDev ? {
-		command: 'node tools/dev-local.mjs',
+		command: 'node src/assets/models/tools/dev-local.mjs',
 		url: DEV_URL,
 		reuseExistingServer: ! process.env.CI,
 	} : [

@@ -1,4 +1,7 @@
 /**
+ * Script déjà exécuté, conservé pour l'historique (ne pas le relancer : les chemins qu'il cite
+ * sont ceux d'avant la migration ; il était rangé à la racine, dans tools/).
+ *
  * restructure-src.mjs — Range tout le code de l'application dans src/ (nouvelle arborescence).
  *
  * @author Chouari Zaineb

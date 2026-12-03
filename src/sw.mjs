@@ -10,7 +10,7 @@
  * Au premier chargement, la page s'affiche AVANT que le Service Worker soit actif : pwa.mjs lui envoie
  * alors la liste des fichiers déjà chargés (message CACHE_URLS) pour qu'il les range aussi.
  */
-const CACHE = 'inside-human-vr-cdn-r187-arborescence-visite-v9';
+const CACHE = 'inside-human-vr-cdn-r187-arborescence-prof-v10';
 const THREE_CDN_ORIGIN = 'https://cdn.jsdelivr.net';
 const THREE_CDN_PREFIX = '/npm/three@0.187.0/';
 
@@ -48,9 +48,9 @@ const APP_SHELL = [
 	// Géométries Blender des cellules sanguines (instanciées dans les vaisseaux).
 	'./assets/models/erythrocyte.glb',
 	'./assets/models/platelet.glb',
-	'./assets/models/draco/draco_wasm_wrapper.js',
-	'./assets/models/draco/draco_decoder.wasm',
-	'./assets/models/draco/draco_decoder.js',
+	'./assets/models/tools/draco/draco_wasm_wrapper.js',
+	'./assets/models/tools/draco/draco_decoder.wasm',
+	'./assets/models/tools/draco/draco_decoder.js',
 	// Entrées WebGPU/TSL du CDN (les imports transitifs sont mis en cache au chargement).
 	'https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.webgpu.js',
 	'https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.tsl.js'

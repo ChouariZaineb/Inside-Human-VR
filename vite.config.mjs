@@ -50,7 +50,8 @@ function threeCdnPlugin() {
 		transform( code, id ) {
 
 			const file = id.split( '?' )[ 0 ].replaceAll( '\\', '/' );
-			// Tout fichier .mjs/.js de l'application, sous src/ (scripts, pages, Service Worker).
+			// Tout fichier .mjs/.js de l'application, sous src/ : scripts, pages d'essai de
+			// src/assets/models/sandbox/ (atlas.mjs, organs.mjs…) et Service Worker.
 			if ( ! file.startsWith( SRC_POSIX + '/' ) || ! /\.m?js$/.test( file ) ) return null;
 
 			const changed = code.replace(
@@ -74,6 +75,38 @@ function threeCdnPlugin() {
 
 }
 
+/**
+ * Pages d'essai (sandbox) : rangées sous src/assets/models/sandbox/ à la demande du superviseur,
+ * chaque page HTML avec son script .mjs. Elles sont construites par Vite comme l'accueil.
+ */
+const SANDBOX = path.join( SRC, 'assets', 'models', 'sandbox' );
+const SANDBOX_PAGES = fs.readdirSync( SANDBOX ).filter( ( f ) => f.endsWith( '.html' ) ).map( ( f ) => path.basename( f, '.html' ) );
+
+/**
+ * Outils de développement : rangés sous src/assets/models/tools/ (script Blender et fichier .blend,
+ * narration .ps1, scripts de migration). Seul le décodeur Draco (tools/draco/) est utilisé par le site.
+ */
+const TOOLS = path.join( SRC, 'assets', 'models', 'tools' );
+const DRACO = path.join( TOOLS, 'draco' );
+
+/**
+ * Copie de src/assets/ dans dist/assets/ : dit si un fichier ou un dossier doit être publié.
+ *   - src/assets/models/sandbox/ : NON copié. Les pages d'essai sont construites par Vite (build.rollupOptions.input),
+ *     qui écrit lui-même dist/assets/models/sandbox/*.html ; copier les sources écraserait ces pages construites.
+ *   - src/assets/models/tools/ : NON copié, SAUF tools/draco/ (décodeur chargé par le site). Les outils de
+ *     développement (.blend, .py, .ps1, scripts de migration) ne doivent jamais être publiés sur le site.
+ */
+function isPublished( file ) {
+
+	const inside = ( dir ) => file === dir || file.startsWith( dir + path.sep );
+	if ( inside( SANDBOX ) ) return false;
+	// Le dossier tools/ lui-même est parcouru pour atteindre tools/draco/ ; rien d'autre n'y est copié.
+	if ( file === TOOLS ) return true;
+	if ( inside( TOOLS ) ) return inside( DRACO );
+	return true;
+
+}
+
 /** Type des fichiers statiques servis en développement. */
 const STATIC_TYPES = {
 	'.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.wasm': 'application/wasm',
@@ -83,7 +116,7 @@ const STATIC_TYPES = {
 };
 
 /**
- * Fichiers servis tels quels (ni hachés, ni transformés) : modèles 3D, décodeur Draco, missions,
+ * Fichiers servis tels quels (ni hachés, ni transformés) : modèles 3D, décodeur Draco (models/tools/draco/), missions,
  * icônes, Service Worker et manifeste. Leur URL doit rester fixe, car le code les charge par leur nom
  * (assets/models/heart.glb, ./sw.mjs…). Ce plugin remplace l'ancien dossier public/ :
  *   - en développement, il les sert directement depuis src/ : sans lui, Vite transformerait les .js
@@ -112,6 +145,9 @@ function staticFilesPlugin() {
 
 				const file = path.join( SRC, url );
 				if ( ! file.startsWith( SRC + path.sep ) || ! fs.existsSync( file ) || ! fs.statSync( file ).isFile() ) return next();
+				// Pages d'essai : PAS servies telles quelles. Leurs .html et .mjs passent par Vite
+				// (import.meta.env, plugin du CDN Three.js, rechargement à chaud).
+				if ( file.startsWith( SANDBOX + path.sep ) ) return next();
 
 				res.setHeader( 'Content-Type', STATIC_TYPES[ path.extname( file ) ] ?? 'application/octet-stream' );
 				res.setHeader( 'Cache-Control', 'no-cache' );
@@ -124,16 +160,14 @@ function staticFilesPlugin() {
 
 			if ( ! outDir ) return;
 
-			fs.cpSync( path.join( SRC, 'assets' ), path.join( outDir, 'assets' ), { recursive: true } );
+			// Sans sandbox/ ni les outils de développement (voir isPublished) ; tools/draco/ est bien copié.
+			fs.cpSync( path.join( SRC, 'assets' ), path.join( outDir, 'assets' ), { recursive: true, filter: isPublished } );
 			for ( const file of [ 'sw.mjs', 'manifest.webmanifest' ] ) fs.copyFileSync( path.join( SRC, file ), path.join( outDir, file ) );
 
 		}
 	};
 
 }
-
-/** Pages d'essai de src/pages/, construites en plus de l'accueil. */
-const PAGES = [ 'atlas', 'biologie', 'body', 'circulation', 'lungs-tour', 'organs', 'xray' ];
 
 export default defineConfig( {
 	// Les sources de l'application sont dans src/ (pages, scripts, styles, assets).
@@ -152,10 +186,11 @@ export default defineConfig( {
 		outDir: '../dist',
 		emptyOutDir: true,
 		rollupOptions: {
-			// Plusieurs pages : l'accueil et les pages d'essai.
+			// Plusieurs pages : l'accueil et les 7 pages d'essai de src/assets/models/sandbox/*.html
+			// (construites dans dist/assets/models/sandbox/).
 			input: {
 				main: path.join( SRC, 'index.html' ),
-				...Object.fromEntries( PAGES.map( ( name ) => [ name, path.join( SRC, 'pages', `${name}.html` ) ] ) )
+				...Object.fromEntries( SANDBOX_PAGES.map( ( name ) => [ name, path.join( SANDBOX, `${name}.html` ) ] ) )
 			},
 			external: ( id ) => id.startsWith( THREE_CDN + '/' )
 		},

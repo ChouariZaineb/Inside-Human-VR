@@ -53,10 +53,20 @@ test('nerveux : atlas, neurone et réflexe en WebGPU au réticule', async ({ pag
     .getObjectByName('neurotransmetteurs-schéma').visible), { intervals: [60, 100] }).toBe(true);
   await capture('neurone-et-synapse');
   await select('view');
+  // Les étapes du réflexe ne durent que quelques images (l'étape 2 dure 0,72 s) : interroger la page de
+  // temps en temps peut en sauter une sur une machine lente (CI). On les enregistre donc à CHAQUE image,
+  // dans la page, avant de déclencher le stimulus, puis on vérifie l'ordre complet 0 → 1 → 2.
+  await page.evaluate(() => {
+    const reflex = window.app.levels.current.atlas.reflex;
+    const stages = window.__reflexStages = [];
+    (function record() {
+      if (stages.at(-1) !== reflex.stage) stages.push(reflex.stage);
+      if (!stages.includes(2)) requestAnimationFrame(record);
+    })();
+  });
   await select('stimulus');
-  await expect.poll(() => page.evaluate(() => window.app.levels.current.atlas.reflex.stage)).toBe(0);
-  await expect.poll(() => page.evaluate(() => window.app.levels.current.atlas.reflex.stage)).toBe(1);
-  await expect.poll(() => page.evaluate(() => window.app.levels.current.atlas.reflex.stage)).toBe(2);
+  await expect.poll(() => page.evaluate(() => window.__reflexStages.includes(2)), { timeout: 60_000 }).toBe(true);
+  expect((await page.evaluate(() => window.__reflexStages)).filter((stage) => stage >= 0)).toEqual([0, 1, 2]);
   await capture('arc-reflexe');
   expect(await page.evaluate(() => window.app.gameState.results.brain)).toBeUndefined();
   expect(errors).toEqual([]);
