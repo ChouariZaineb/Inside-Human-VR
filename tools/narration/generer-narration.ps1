@@ -1,7 +1,7 @@
 ﻿# generer-narration.ps1 — Narration préenregistrée de la visite des poumons (un MP3 par chapitre).
 #
 # Sert de repli quand la synthèse vocale du navigateur manque (navigateur du casque Quest, par exemple).
-# Les textes viennent de public/assets/content/levels.json (lungs.apercu.chapitres) : modifier le texte,
+# Les textes viennent de src/assets/missions/missions.json (lungs.apercu.chapitres) : modifier le texte,
 # puis relancer ce script, garde voix et sous-titres identiques.
 #
 # Utilisation (PowerShell, à la racine du projet) :
@@ -11,7 +11,7 @@
 # Prérequis : Windows avec une voix française installée (Paramètres > Heure et langue > Voix),
 # et ffmpeg dans le PATH (conversion en MP3 mono 64 kbit/s).
 # Pour utiliser votre propre voix : enregistrez lungs-01.mp3 … lungs-09.mp3 (un fichier par chapitre,
-# même texte que les sous-titres) et déposez-les dans public/assets/audio/narration/.
+# même texte que les sous-titres) et déposez-les dans src/assets/audio/narration/.
 param(
 	[string]$Voice = 'Microsoft Hortense Desktop',
 	[int]$Rate = 0
@@ -19,9 +19,9 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $root = Resolve-Path (Join-Path $PSScriptRoot '..\..')
-$content = Get-Content (Join-Path $root 'public\assets\content\levels.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+$content = Get-Content (Join-Path $root 'src\assets\missions\missions.json') -Raw -Encoding UTF8 | ConvertFrom-Json
 $chapters = ($content.levels | Where-Object { $_.id -eq 'lungs' }).apercu.chapitres
-$out = Join-Path $root 'public\assets\audio\narration'
+$out = Join-Path $root 'src\assets\audio\narration'
 New-Item -ItemType Directory -Force $out | Out-Null
 
 Add-Type -AssemblyName System.Speech

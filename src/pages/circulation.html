@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Poumons et circulation</title>
+<link rel="icon" href="data:,">
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;font-family:system-ui,"Segoe UI",sans-serif;background:#0b0d12;color:#e3f2fd}
+  canvas{position:fixed;inset:0}
+  .bar{position:fixed;top:12px;left:12px;right:12px;display:flex;gap:6px;flex-wrap:wrap;z-index:5}
+  .bar button{border:1px solid #4fc3f7;border-radius:8px;padding:7px 12px;font-size:14px;cursor:pointer;background:#12365a;color:#fff}
+  .bar button.on{background:#4fc3f7;color:#071426}
+  #hud{position:fixed;bottom:8px;left:10px;font-size:12px;color:#9fb6c8;z-index:5}
+  #err{position:fixed;left:10px;right:10px;top:60px;z-index:99;background:rgba(150,10,10,.92);color:#fff;font:13px/1.45 ui-monospace,Consolas,monospace;padding:10px 14px;border-radius:6px;white-space:pre-wrap;display:none}
+</style></head>
+<body>
+<div id="err"></div>
+<script>
+  (function () {
+    var box = document.getElementById('err'), lines = [], ready = false;
+    function show(t) { lines.push(String(t).slice(0, 700)); box.style.display = 'block'; box.textContent = lines.slice(-6).join('\n\n'); }
+    window.addEventListener('error', function (e) { show('ERREUR: ' + e.message); });
+    window.addEventListener('unhandledrejection', function (e) { show('PROMESSE REJETÉE: ' + ((e.reason && (e.reason.stack || e.reason.message)) || e.reason)); });
+    window.__ready = function () { ready = true; };
+    setTimeout(function () { if (!ready) show("Scène non initialisée après 15 s. WebGPU est obligatoire : vérifiez chrome://gpu."); }, 15000);
+  })();
+</script>
+<div class="bar">
+  <button data-lod="">Détail auto</button><button data-lod="1">Niveau 1</button><button data-lod="2">Niveau 2</button><button data-lod="3">Niveau 3</button>
+  <button id="cut">Coupe</button>
+  <button data-cam="corps">Corps</button><button data-cam="thorax">Thorax</button><button data-cam="bronches">Bronches</button><button data-cam="alveoles">Alvéoles</button>
+</div>
+<div id="hud"></div>
+<!-- Three.js r187 est chargé par CDN ; cet import map permet aux addons distants d'importer "three". -->
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.webgpu.js",
+    "three/webgpu": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.webgpu.js",
+    "three/tsl": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.tsl.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+  }
+}
+</script>
+<script type="module" src="../scripts/pages/circulation.mjs"></script>
+</body></html>
