@@ -5,7 +5,7 @@
 # puis relancer ce script, garde voix et sous-titres identiques.
 #
 # Utilisation (PowerShell, à la racine du projet) :
-#   powershell -ExecutionPolicy Bypass -File tools/narration/generer-narration.ps1
+#   powershell -ExecutionPolicy Bypass -File src/assets/models/tools/narration/generer-narration.ps1
 #   options : -Voice "Microsoft Hortense Desktop" -Rate 0 (de -10 à 10)
 #
 # Prérequis : Windows avec une voix française installée (Paramètres > Heure et langue > Voix),
@@ -18,7 +18,8 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$root = Resolve-Path (Join-Path $PSScriptRoot '..\..')
+# Racine du projet : ce script est dans src/assets/models/tools/narration/ (5 dossiers plus bas).
+$root = Resolve-Path (Join-Path $PSScriptRoot '..\..\..\..\..')
 $content = Get-Content (Join-Path $root 'src\assets\missions\missions.json') -Raw -Encoding UTF8 | ConvertFrom-Json
 $chapters = ($content.levels | Where-Object { $_.id -eq 'lungs' }).apercu.chapitres
 $out = Join-Path $root 'src\assets\audio\narration'

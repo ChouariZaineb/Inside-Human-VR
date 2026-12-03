@@ -1,12 +1,12 @@
-// Banc d'essai « organes » : /pages/organs.html  (?o=brain pour démarrer sur le cerveau)
+// Banc d'essai « organes » : /assets/models/sandbox/organs.html  (?o=brain pour démarrer sur le cerveau)
 import * as THREE from 'three/webgpu';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { createRealBody } from '../systems/RealBody.mjs';
-import { createNeuronNetwork } from '../systems/BrainModel.mjs';
-import { AudioManager } from '../core/AudioManager.mjs';
-import { Effects } from '../systems/Effects.mjs';
-import { Voice } from '../core/Voice.mjs';
-import { breathRate, breathJS } from '../shaders/breathing.mjs';
+import { createRealBody } from '../../../scripts/systems/RealBody.mjs';
+import { createNeuronNetwork } from '../../../scripts/systems/BrainModel.mjs';
+import { AudioManager } from '../../../scripts/core/AudioManager.mjs';
+import { Effects } from '../../../scripts/systems/Effects.mjs';
+import { Voice } from '../../../scripts/core/Voice.mjs';
+import { breathRate, breathJS } from '../../../scripts/shaders/breathing.mjs';
 
 const q = new URLSearchParams(location.search);
 const renderer = new THREE.WebGPURenderer({ antialias: true, alpha: true });

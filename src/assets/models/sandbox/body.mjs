@@ -1,7 +1,7 @@
-// Banc d'essai « corps réaliste » : /pages/body.html  (?view=exploded · ?focus=lungs · ?cam=x,y,z,tx,ty,tz)
+// Banc d'essai « corps réaliste » : /assets/models/sandbox/body.html  (?view=exploded · ?focus=lungs · ?cam=x,y,z,tx,ty,tz)
 import * as THREE from 'three/webgpu';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { createRealBody } from '../systems/RealBody.mjs';
+import { createRealBody } from '../../../scripts/systems/RealBody.mjs';
 
 const q = new URLSearchParams(location.search);
 const renderer = new THREE.WebGPURenderer({ antialias: true, alpha: true });

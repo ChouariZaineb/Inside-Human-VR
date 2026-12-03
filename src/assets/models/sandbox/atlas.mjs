@@ -1,8 +1,8 @@
-// Banc d'essai « style vidéo » : /pages/atlas.html
+// Banc d'essai « style vidéo » : /assets/models/sandbox/atlas.html
 // Paramètres : ?mode=schema · ?post=1 (vue postérieure) · ?rx=90&ry=0&rz=0 (orientation du heart.glb, en degrés)
 import * as THREE from 'three/webgpu';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { createHeartAtlas } from '../systems/HeartAtlas.mjs';
+import { createHeartAtlas } from '../../../scripts/systems/HeartAtlas.mjs';
 
 const q = new URLSearchParams(location.search);
 const renderer = new THREE.WebGPURenderer({ antialias: true, alpha: true });

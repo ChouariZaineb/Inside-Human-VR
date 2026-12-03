@@ -1,13 +1,13 @@
-// Banc d'essai de la visite guidée du système respiratoire : /pages/lungs-tour.html
+// Banc d'essai de la visite guidée du système respiratoire : /assets/models/sandbox/lungs-tour.html
 // Paramètres : ?chapter=N (1 à 9) · ?t=S (commence S secondes après le début du chapitre)
 //              ?step (temps figé, voix coupée : captures reproductibles) · ?auto (démarre sans le bouton)
 // WebGPU obligatoire (pas de repli WebGL), comme l'application.
 import * as THREE from 'three/webgpu';
-import { LungsTour } from '../systems/LungsTour.mjs';
-import { Effects } from '../systems/Effects.mjs';
-import { Voice } from '../core/Voice.mjs';
-import { AudioManager } from '../core/AudioManager.mjs';
-import { EventBus, EVENTS } from '../systems/EventBus.mjs';
+import { LungsTour } from '../../../scripts/systems/LungsTour.mjs';
+import { Effects } from '../../../scripts/systems/Effects.mjs';
+import { Voice } from '../../../scripts/core/Voice.mjs';
+import { AudioManager } from '../../../scripts/core/AudioManager.mjs';
+import { EventBus, EVENTS } from '../../../scripts/systems/EventBus.mjs';
 
 const q = new URLSearchParams(location.search);
 const frozen = q.has('step');

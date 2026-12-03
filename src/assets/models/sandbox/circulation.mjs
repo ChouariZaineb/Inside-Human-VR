@@ -1,10 +1,10 @@
-// Banc d'essai « poumons et circulation » : /pages/circulation.html
+// Banc d'essai « poumons et circulation » : /assets/models/sandbox/circulation.html
 // Paramètres : ?lod=1|2|3 (niveau de détail forcé, sinon automatique selon la distance)
 //              ?cut=1 (coupe : moitié avant des poumons retirée) · ?cam=corps|thorax|bronches|alveoles
 // WebGPU obligatoire (pas de repli WebGL), comme l'application.
 import * as THREE from 'three/webgpu';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { createRealBody } from '../systems/RealBody.mjs';
+import { createRealBody } from '../../../scripts/systems/RealBody.mjs';
 
 const q = new URLSearchParams(location.search);
 const renderer = new THREE.WebGPURenderer({ antialias: true });

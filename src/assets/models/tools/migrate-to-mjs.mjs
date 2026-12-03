@@ -1,4 +1,7 @@
 /**
+ * Script déjà exécuté, conservé pour l'historique (ne pas le relancer : les chemins qu'il cite
+ * sont ceux d'avant la migration ; il était rangé à la racine, dans tools/).
+ *
  * migrate-to-mjs.mjs — Passe tous les fichiers JavaScript du projet au format .mjs (modules ES).
  *
  * @author Chouari Zaineb

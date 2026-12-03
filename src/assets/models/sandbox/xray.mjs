@@ -1,7 +1,7 @@
-// Banc d'essai « corps en radio » : /pages/xray.html   (?spin pour rotation lente)
+// Banc d'essai « corps en radio » : /assets/models/sandbox/xray.html   (?spin pour rotation lente)
 import * as THREE from 'three/webgpu';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { createXrayBody } from '../systems/XrayBody.mjs';
+import { createXrayBody } from '../../../scripts/systems/XrayBody.mjs';
 
 const q = new URLSearchParams(location.search);
 const renderer = new THREE.WebGPURenderer({ antialias: true, alpha: true });

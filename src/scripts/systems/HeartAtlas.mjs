@@ -179,7 +179,7 @@ export function createHeartAtlas() {
     setMode(m) { mode = m; anat.visible = m === 'anatomie'; sch.group.visible = m === 'schema'; },
     setAxis(v) { arrow.visible = v; },
     async loadHeart(url, { height = 0.9, rotation = [0, 0, 0] } = {}) {
-      const loader = new GLTFLoader().setDRACOLoader(new DRACOLoader().setDecoderPath(`${import.meta.env.BASE_URL}assets/models/draco/`));
+      const loader = new GLTFLoader().setDRACOLoader(new DRACOLoader().setDecoderPath(`${import.meta.env.BASE_URL}assets/models/tools/draco/`));
       const gltf = await loader.loadAsync(url);
       const wrap = new THREE.Group(); model = gltf.scene; model.rotation.set(...rotation); wrap.add(model);
       const box = new THREE.Box3().setFromObject(wrap);
