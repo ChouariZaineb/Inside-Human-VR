@@ -3,6 +3,12 @@ import * as THREE from 'three/webgpu';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { createXrayBody } from '../../../scripts/systems/XrayBody.mjs';
 
+// Racine du site, calculée depuis l'adresse de la page (qui est dans assets/models/sandbox/).
+// Au build, import.meta.env.BASE_URL vaut './' (base relative de vite.config.mjs) : les chemins partiraient
+// du dossier de la page (assets/models/sandbox/assets/…) et ne trouveraient ni missions.json ni les modèles.
+// Fonctionne aussi en dev et sous un sous-dossier (GitHub Pages : /Inside-Human-VR/).
+const SITE_ROOT = new URL('../../../', location.href).href;
+
 const q = new URLSearchParams(location.search);
 const renderer = new THREE.WebGPURenderer({ antialias: true, alpha: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -25,7 +31,7 @@ scene.add(body.group);
 if (!q.has('procedural')) {
   const num = (k, d) => (q.has(k) ? Number(q.get(k)) : d);
   const rad = (k, d) => num(k, d) * Math.PI / 180;
-  body.loadRealHeart('/assets/models/heart.glb', {
+  body.loadRealHeart(`${SITE_ROOT}assets/models/heart.glb`, {
     height: num('hs', 1.9), rotation: [rad('rx', 0), rad('ry', 180), rad('rz', 0)], position: [0, num('dy', 0.12), 0],
   })
   .then((r) => console.info('heart.glb chargé', r.hasAnimation ? '(animation incluse)' : ''))

@@ -9,6 +9,12 @@ import { Voice } from '../../../scripts/core/Voice.mjs';
 import { AudioManager } from '../../../scripts/core/AudioManager.mjs';
 import { EventBus, EVENTS } from '../../../scripts/systems/EventBus.mjs';
 
+// Racine du site, calculée depuis l'adresse de la page (qui est dans assets/models/sandbox/).
+// Au build, import.meta.env.BASE_URL vaut './' (base relative de vite.config.mjs) : les chemins partiraient
+// du dossier de la page (assets/models/sandbox/assets/…) et ne trouveraient ni missions.json ni les modèles.
+// Fonctionne aussi en dev et sous un sous-dossier (GitHub Pages : /Inside-Human-VR/).
+const SITE_ROOT = new URL('../../../', location.href).href;
+
 const q = new URLSearchParams(location.search);
 const frozen = q.has('step');
 const renderer = new THREE.WebGPURenderer({ antialias: true });
@@ -30,9 +36,9 @@ const voice = new Voice({ eventBus: bus });
 const audio = new AudioManager({ eventBus: bus });
 audio._camera = camera;
 
-const data = await (await fetch(`${import.meta.env.BASE_URL}assets/missions/missions.json`)).json();
+const data = await (await fetch(`${SITE_ROOT}assets/missions/missions.json`)).json();
 const chapters = data.levels.find((level) => level.id === 'lungs').apercu.chapitres;
-const tour = new LungsTour({ scene, camera, anchor: player, chapters, eventBus: bus, voice: frozen ? null : voice, audio, effects });
+const tour = new LungsTour({ scene, camera, anchor: player, chapters, eventBus: bus, voice: frozen ? null : voice, audio, effects, base: SITE_ROOT });
 window.__tour = tour;
 
 // À l'ouverture : le corps complet, cadré, qui tourne doucement ; la première interaction arrête la rotation.

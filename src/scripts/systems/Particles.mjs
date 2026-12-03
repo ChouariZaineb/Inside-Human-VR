@@ -36,13 +36,17 @@ function meshGeometryFromGLB(scene) {
   return geometry;
 }
 
-/** Précharge les géométries Blender, sans empêcher la scène de fonctionner en cas d'échec. */
-export function preloadBloodModels() {
+/**
+ * Précharge les géométries Blender, sans empêcher la scène de fonctionner en cas d'échec.
+ * @param {string} [base] - Racine du site (par défaut : BASE_URL de Vite). Les pages d'essai la fournissent,
+ *   car BASE_URL vaut './' au build et partirait du dossier de la page. Le premier appel fixe le chargement.
+ */
+export function preloadBloodModels(base = import.meta.env.BASE_URL) {
   if (bloodAssetsPromise) return bloodAssetsPromise;
   const loader = new GLTFLoader();
   bloodAssetsPromise = Promise.all(BLOOD_ASSETS.map(async ([key, file]) => {
     try {
-      const model = await loader.loadAsync(`${import.meta.env.BASE_URL}assets/models/${file}`);
+      const model = await loader.loadAsync(`${base}assets/models/${file}`);
       return [key, meshGeometryFromGLB(model.scene)];
     } catch (error) {
       console.warn(`[Sang] Modèle Blender indisponible : ${file}; géométrie de secours conservée.`, error);

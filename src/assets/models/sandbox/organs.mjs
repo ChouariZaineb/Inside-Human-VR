@@ -8,6 +8,12 @@ import { Effects } from '../../../scripts/systems/Effects.mjs';
 import { Voice } from '../../../scripts/core/Voice.mjs';
 import { breathRate, breathJS } from '../../../scripts/shaders/breathing.mjs';
 
+// Racine du site, calculée depuis l'adresse de la page (qui est dans assets/models/sandbox/).
+// Au build, import.meta.env.BASE_URL vaut './' (base relative de vite.config.mjs) : les chemins partiraient
+// du dossier de la page (assets/models/sandbox/assets/…) et ne trouveraient ni missions.json ni les modèles.
+// Fonctionne aussi en dev et sous un sous-dossier (GitHub Pages : /Inside-Human-VR/).
+const SITE_ROOT = new URL('../../../', location.href).href;
+
 const q = new URLSearchParams(location.search);
 const renderer = new THREE.WebGPURenderer({ antialias: true, alpha: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -23,7 +29,7 @@ scene.add(new THREE.HemisphereLight(0xcfe0ff, 0x223366, 1.6));
 const key = new THREE.DirectionalLight(0xffffff, 2.0); key.position.set(2, 4, 6); scene.add(key);
 
 // Les organes sont des DONNÉES : modèles .glb (src/assets/models), jamais générés par code.
-const real = await createRealBody({ parts: ['lungs', 'brain'] });
+const real = await createRealBody({ base: SITE_ROOT, parts: ['lungs', 'brain'] });
 function placeOrgan(name, size) {
   const part = real.parts[name];
   delete real.parts[name];                       // on gère nous-mêmes la position (RealBody ne la touche plus)
@@ -62,7 +68,7 @@ const fire = () => { net.fire(() => audio.playSuccess()); [0, 1, 2, 3].forEach((
 document.getElementById('fire').addEventListener('click', fire);
 document.getElementById('ok').addEventListener('click', () => { fx.success(); audio.playSuccess(); });
 document.getElementById('ko').addEventListener('click', () => { fx.error(); audio.playError(); });
-document.getElementById('voice').addEventListener('click', () => fetch('/assets/missions/missions.json').then((r) => r.json()).then((d) => voice.readLevel(d.levels.find((l) => l.id === organ), { mission: true })));
+document.getElementById('voice').addEventListener('click', () => fetch(`${SITE_ROOT}assets/missions/missions.json`).then((r) => r.json()).then((d) => voice.readLevel(d.levels.find((l) => l.id === organ), { mission: true })));
 if (q.has('ok')) setTimeout(() => fx.success(), 500);
 if (q.has('ko')) setTimeout(() => fx.error(), 500);
 document.getElementById('snd').addEventListener('click', () => { audio.unlock(); audio.setOrgan(organ); });

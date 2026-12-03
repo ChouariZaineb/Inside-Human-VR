@@ -6,6 +6,12 @@ import * as THREE from 'three/webgpu';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { createRealBody } from '../../../scripts/systems/RealBody.mjs';
 
+// Racine du site, calculée depuis l'adresse de la page (qui est dans assets/models/sandbox/).
+// Au build, import.meta.env.BASE_URL vaut './' (base relative de vite.config.mjs) : les chemins partiraient
+// du dossier de la page (assets/models/sandbox/assets/…) et ne trouveraient ni missions.json ni les modèles.
+// Fonctionne aussi en dev et sous un sous-dossier (GitHub Pages : /Inside-Human-VR/).
+const SITE_ROOT = new URL('../../../', location.href).href;
+
 const q = new URLSearchParams(location.search);
 const renderer = new THREE.WebGPURenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -22,7 +28,7 @@ const key = new THREE.DirectionalLight(0xffffff, 2.0); key.position.set(2, 4, 5)
 const rim = new THREE.DirectionalLight(0x88aaff, 0.8); rim.position.set(-3, 2, -4); scene.add(rim);
 const head = new THREE.PointLight(0xffffff, 0.02, 0.5); camera.add(head); scene.add(camera); // éclaire les gros plans
 
-const body = await createRealBody({ parts: ['skeleton', 'lungs', 'heart', 'vessels'], skeletonOpacity: 0.35, interior: true });
+const body = await createRealBody({ base: SITE_ROOT, parts: ['skeleton', 'lungs', 'heart', 'vessels'], skeletonOpacity: 0.35, interior: true });
 scene.add(body.group);
 const interior = body.interior;
 
