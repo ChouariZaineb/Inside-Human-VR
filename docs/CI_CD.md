@@ -13,7 +13,7 @@ flowchart LR
     B -->|✅| C["job e2e<br/>tests de bout en bout<br/>Playwright + VR simulée"]
     B -->|❌| F["Croix rouge :<br/>on corrige avant de fusionner"]
     C -->|❌| F
-    C -->|✅ push sur main| D["job deploy<br/>npm run build → GitHub Pages"]
+    C -->|✅ push sur main| D["job deploy<br/>artefact validé → GitHub Pages"]
     C -->|✅ autre branche / PR| E["Coche verte :<br/>la branche peut être fusionnée"]
     D --> G["GitHub Pages (HTTPS)<br/>chouarizaineb.github.io/Inside-Human-VR"]
 ```
@@ -25,7 +25,7 @@ flowchart LR
 | Déclencheurs | `push` sur `main`, `develop` et `feature/**` ; `pull_request` vers `main` et `develop` ; `workflow_dispatch` (bouton *Run workflow* de l'onglet **Actions**) |
 | Machine | `runs-on: ubuntu-26.04` pour les trois jobs (version fixe plutôt que `ubuntu-latest`, pour que la machine ne change pas sans qu'on le décide) |
 | Node.js | **26.13.1**, version LTS « Lithium » (`actions/setup-node` avec `cache: npm`) ; la même version est indiquée dans `.nvmrc` et dans `package.json` (`"engines": { "node": ">=26.13.1" }`) |
-| Actions officielles | `actions/checkout@v7`, `actions/setup-node@v7`, `actions/upload-artifact@v7`, `actions/configure-pages@v6`, `actions/upload-pages-artifact@v5`, `actions/deploy-pages@v5` : dernières versions majeures, qui tournent sur Node 24 (plus d'avertissement « Node.js 20 is deprecated ») |
+| Actions officielles | `actions/checkout@v7`, `actions/setup-node@v7`, `actions/upload-artifact@v7`, `actions/download-artifact@v8`, `actions/configure-pages@v6`, `actions/upload-pages-artifact@v5`, `actions/deploy-pages@v5` |
 | Annulation | Un nouveau push sur la même branche annule le passage précédent, sauf sur `main` (on n'interrompt jamais une publication) |
 
 ## 2. Job `build` : installation, tests unitaires et build
@@ -33,8 +33,8 @@ flowchart LR
 | Étape | Commande | Ce qui est vérifié |
 |---|---|---|
 | 1 | `npm ci` | Le projet s'installe avec les versions exactes de `package-lock.json` |
-| 2 | `npm test` | Les tests unitaires (`src/scripts/tests/*.test.mjs` : progression, score, tableau de bord) passent |
-| 3 | `npm run build` | La version de production se construit sans erreur |
+| 2 | `npm test` | Les tests unitaires (`src/scripts/tests/*.test.mjs` : progression, score, tableau de bord, visite et libération des ressources) passent |
+| 3 | `npm run build` | Le build de production est transmis aux jobs Playwright et déploiement |
 
 ## 3. Job `e2e` : tests de bout en bout (`needs: build`)
 
@@ -42,8 +42,9 @@ flowchart LR
 |---|---|---|
 | 1 | `npm ci` | Installation |
 | 2 | `npx playwright install --with-deps chromium` | Le navigateur de test est installé |
-| 3 | `npm run test:e2e` (avec `HEADLESS=1`) | Les **13 tests de bout en bout** (`src/scripts/tests/e2e/`) passent : WebGPU, CDN, session `immersive-vr` simulée (Meta Quest 3), gâchette, grip, joystick, mission des poumons, modèles Blender, PWA hors ligne |
-| 4 | Envoi du rapport (`if: always()`) | Le rapport Playwright (captures et traces en cas d'échec) est téléchargeable 14 jours depuis l'onglet **Actions** (artefact `rapport-playwright`) |
+| 3 | Téléchargement du build | Playwright teste les ressources et la PWA sur le build produit par le job build |
+| 4 | `npm run test:e2e` | Les **24 tests** couvrent WebGPU, WebXR, le réticule, les missions anatomiques, les scores, les sauvegardes et la PWA. Les tests fonctionnels utilisent un build Vite en mode e2e, sous `/Inside-Human-VR/` |
+| 5 | Envoi du rapport (`if: always()`) | Le rapport Playwright (captures et traces en cas d'échec) est téléchargeable 14 jours depuis l'onglet **Actions** (artefact `rapport-playwright`) |
 
 Sur les serveurs Linux de GitHub, il n'y a pas de carte graphique : WebGPU passe par **SwiftShader**, le rendu logiciel
 de Chromium (options dans `playwright.config.mjs`). Le code testé est exactement le même que sur un PC.
@@ -55,7 +56,7 @@ et seulement si `build` ET `e2e` ont réussi.
 
 | Étape | Ce qui se passe |
 |---|---|
-| 1 | `npm ci`, puis `npm run build` produit le dossier `dist/` |
+| 1 | Récupération du dossier `dist/` validé par Playwright |
 | 2 | `actions/configure-pages` prépare GitHub Pages |
 | 3 | `actions/upload-pages-artifact` envoie `dist/` |
 | 4 | `actions/deploy-pages` publie : **https://chouarizaineb.github.io/Inside-Human-VR/** |

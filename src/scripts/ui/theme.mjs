@@ -23,8 +23,8 @@ export const PALETTE = Object.freeze( {
 	lung: 0xff8a80,       // rose corail : point focal
 	lungGlow: 0xff5a6e,
 	heart: 0xd8434e,
-	artery: 0xe8283c,     // rouge vif : sang riche en O₂
-	vein: 0x5b4fd6,       // bleu-violet : sang riche en CO₂
+	artery: 0xe8283c,     // couleur des artères sur la carte anatomique
+	vein: 0x5b4fd6,       // couleur des veines sur la carte anatomique
 	oxygen: 0xff8a80,     // O₂ : rouge clair
 	carbon: 0xf0a640,     // CO₂ : ambre (jamais la teinte des veines)
 	air: 0xbfe8ff,

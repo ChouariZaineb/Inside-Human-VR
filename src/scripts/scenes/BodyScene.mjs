@@ -20,6 +20,7 @@ import { createRealBody } from '../systems/RealBody.mjs';
 import { beatJS } from '../shaders/tissuePulse.mjs';
 import { UIPanel } from '../systems/UIPanel.mjs';
 import { eventBus, EVENTS } from '../systems/EventBus.mjs';
+import { disposeSceneResources } from '../core/disposeSceneResources.mjs';
 
 /** Niveau associé à chaque organe de la galerie, et mission à réussir pour le débloquer. */
 const ORGAN_LEVELS = {
@@ -151,7 +152,10 @@ export function createBodyScene( { engine, interaction, teleport, gameState = nu
 
 	const bodyReady = createRealBody( { skeletonOpacity: 1 } ).then( ( real ) => {
 
-		if ( disposed ) return;
+		if ( disposed ) {
+			real.dispose();
+			return;
+		}
 		body = real;
 		body.group.scale.setScalar( BODY_SCALE );
 		body.group.position.set( 0, 0.02, BODY_Z ); // squelette debout au centre, pieds sur le sol
@@ -305,13 +309,8 @@ export function createBodyScene( { engine, interaction, teleport, gameState = nu
 		hint.dispose();
 		engine.scene.remove( root );
 		engine.scene.background = previousBackground;
-		help.texture.dispose();
-		root.traverse( ( child ) => {
-
-			if ( child.geometry ) child.geometry.dispose();
-			if ( child.material ) [].concat( child.material ).forEach( ( m ) => m.dispose() );
-
-		} );
+		disposeSceneResources( root );
+		root.clear();
 
 	};
 

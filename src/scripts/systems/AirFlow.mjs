@@ -36,6 +36,7 @@ export class AirFlow {
 		this.size = size;
 		/** Intensité 0..1 : 0 = flux arrêté et invisible (montée et descente douces). */
 		this.strength = 1;
+		this.direction = 1;
 
 		let state = seed;
 		const random = () => {
@@ -73,7 +74,8 @@ export class AirFlow {
 
 		for ( let i = 0; i < this.count; i ++ ) {
 
-			const phase = ( this._phase[ i ] + delta * this.speed * this.strength ) % 1;
+			const step = this._phase[ i ] + delta * this.speed * this.strength * this.direction;
+			const phase = step - Math.floor( step );
 			this._phase[ i ] = phase;
 			this.curves[ this._curve[ i ] ].getPointAt( phase, _position );
 			_position.x += this._offset[ i * 3 ];
