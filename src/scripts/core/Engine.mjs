@@ -56,6 +56,21 @@ export class Engine extends THREE.EventDispatcher {
 
 		/** @private */
 		this._running = false;
+		this._desktopPaused = false;
+		this._deviceLossError = null;
+		this._desktopLoop = ( timestamp ) => {
+
+			if ( this.isReady && ! this._desktopPaused && ! this.xrActive ) this._loop( timestamp );
+
+		};
+		this._view.addEventListener( 'devicelost', ( { error } ) => {
+
+			if ( this._deviceLossError ) return;
+			this._deviceLossError = error;
+			if ( this._running ) this._view.setAnimationLoop( null );
+			this.dispatchEvent( { type: 'devicelost', error } );
+
+		} );
 
 	}
 
@@ -90,17 +105,32 @@ export class Engine extends THREE.EventDispatcher {
 	async init() {
 
 		await this._view.init();
+		if ( this._deviceLossError ) throw this._deviceLossError;
 
 	}
 
-	/**
-	 * Démarre la boucle de rendu (renderer.setAnimationLoop, obligatoire pour la XR).
-	 */
+	/** Erreur permanente du périphérique WebGPU, y compris lors du chargement. */
+	get deviceLossError() {
+
+		return this._deviceLossError;
+
+	}
+
+	/** Vrai lorsque le moteur et sa scène de départ sont prêts à rendre. */
+	get isReady() {
+
+		return this._running && ! this._deviceLossError;
+
+	}
+
+	/** Démarre la boucle bureau après l'initialisation du renderer. */
 	start() {
 
-		this._running = true;
+		if ( this._running || this._deviceLossError || ! this.renderer ) return;
 		this._timer.reset();
-		this._view.setAnimationLoop( ( timestamp ) => this._loop( timestamp ) );
+		this._view.setAnimationLoop( this._desktopPaused ? null : this._desktopLoop );
+		this._running = true;
+		this.dispatchEvent( { type: 'ready' } );
 
 	}
 
@@ -110,8 +140,18 @@ export class Engine extends THREE.EventDispatcher {
 	 */
 	pauseDesktopLoop( paused ) {
 
-		if ( ! this._running ) return;
-		this._view.setAnimationLoop( paused ? null : ( timestamp ) => this._loop( timestamp ) );
+		if ( this._desktopPaused === paused ) return;
+		this._desktopPaused = paused;
+		if ( ! this.isReady ) return;
+		if ( ! paused ) this.resetFrameTimer();
+		this._view.setAnimationLoop( paused ? null : this._desktopLoop );
+
+	}
+
+	/** Reprend la mesure du temps sans ajouter la durée de l'interruption. */
+	resetFrameTimer() {
+
+		this._timer.reset();
 
 	}
 
@@ -122,6 +162,7 @@ export class Engine extends THREE.EventDispatcher {
 	 */
 	step( timestamp ) {
 
+		if ( this._deviceLossError ) return;
 		this._timer.update( timestamp );
 		// Le delta est borné entre 0 et 0,1 s : au premier affichage, l'horodatage du navigateur
 		// peut être légèrement antérieur à reset() (delta négatif), et après une pause il peut être énorme.

@@ -13,8 +13,8 @@
  *   - quand un niveau est terminé (EVENTS.LEVEL_COMPLETED), on passe au niveau débloqué
  *     suivant, ou on revient à la scène de départ.
  *
- * Saisie : si un objet pointable a `userData.grab = { onGrab, onRelease }`, il peut être saisi
- * (bouton grip en VR, clic droit maintenu en bureau) ; `onRelease({ position })` reçoit l'endroit du lâcher.
+ * Un objet pointable doté de userData.grab peut être saisi au grip en VR et au clic droit en bureau.
+ * onRelease reçoit la position de dépôt. onCancel permet de rétablir l'état d'une prise interrompue.
  *
  * Un « niveau » est tout objet qui possède tout ou partie de ces méthodes :
  *   load(), start(), update(delta, elapsed), dispose(),
@@ -224,7 +224,6 @@ export class LevelManager {
 
 			if ( this._linked.has( object ) ) continue;
 
-			// Un niveau rend un objet saisissable en remplissant object.userData.grab = { onGrab, onRelease }.
 			const grab = object.userData.grab;
 
 			this.interaction.addSelectable( object, {
@@ -235,8 +234,10 @@ export class LevelManager {
 				onHover: ( { object: hoveredObject, hovered } ) => { hoveredObject.userData.hovered = hovered; },
 				onSelect: ( { object: selected } ) => this.eventBus.emit( EVENTS.OBJECT_SELECTED, { object: selected } ),
 				grabbable: Boolean( grab ),
-				onGrab: grab && grab.onGrab,
-				onRelease: grab && grab.onRelease
+				canGrab: grab?.canGrab,
+				onGrab: grab?.onGrab,
+				onRelease: grab?.onRelease,
+				onCancel: grab?.onCancel
 			} );
 			this._linked.add( object );
 

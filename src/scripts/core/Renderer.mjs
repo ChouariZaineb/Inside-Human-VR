@@ -93,8 +93,7 @@ export class Renderer extends THREE.EventDispatcher {
 	}
 
 	/**
-	 * Dessine la scène pour les deux yeux en une seule passe WebGPU (VR).
-	 * Chaque sous-caméra de l'ArrayCamera a son viewport (moitié gauche, moitié droite).
+	 * Dessine la scène en WebGPU avec une sous-caméra et un viewport par vue XR active.
 	 * @param {THREE.ArrayCamera} stereoCamera
 	 */
 	renderStereo( stereoCamera ) {
@@ -147,6 +146,15 @@ export class Renderer extends THREE.EventDispatcher {
 	_createRenderer() {
 
 		const renderer = new THREE.WebGPURenderer( RENDERER_PARAMETERS );
+		const onDeviceLost = renderer.onDeviceLost;
+		renderer.onDeviceLost = ( info ) => {
+
+			// Conserver la mise en sécurité du renderer r187 et prévenir aussi l'application.
+			onDeviceLost?.call( renderer, info );
+			const error = new Error( 'Le périphérique WebGPU a été perdu.', { cause: info } );
+			this.dispatchEvent( { type: 'devicelost', error } );
+
+		};
 		renderer.setPixelRatio( Math.min( window.devicePixelRatio, MAX_PIXEL_RATIO ) );
 		renderer.setSize( window.innerWidth, window.innerHeight );
 
