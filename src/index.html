@@ -13,6 +13,7 @@
   <link rel="apple-touch-icon" href="./assets/icons/apple-touch-icon.png" vite-ignore />
   <meta name="mobile-web-app-capable" content="yes" />
   <link rel="stylesheet" href="./styles/styles.css" />
+  <link rel="stylesheet" href="./styles/webcam-hands.css" />
 </head>
 <body>
   <div id="app" aria-label="Expérience 3D Inside Human VR"></div>
@@ -38,6 +39,8 @@
           <div class="buttons" aria-label="Choisir un mode de découverte">
             <button id="btn-desktop" class="button button-primary" type="button">Mode bureau <span aria-hidden="true">›</span></button>
             <button id="btn-vr" class="button button-secondary" type="button" disabled>Entrer en VR</button>
+            <button id="btn-webcam-hands" class="button button-secondary" type="button" disabled>Activer le suivi des mains</button>
+            <a id="btn-demo-xr" class="button button-secondary" href="?demoXR=1">Démonstration WebXR</a>
           </div>
           <div class="resume-row"><button id="btn-resume" class="button button-resume" type="button" hidden>Reprendre mon parcours</button></div>
           <p id="status" role="status" aria-live="polite"></p>
@@ -95,6 +98,10 @@
     </div>
   </main>
 
+  <div id="xr-actions" hidden>
+    <button id="btn-exit-vr" class="button button-secondary" type="button">Quitter la VR</button>
+    <p id="xr-status" role="status" aria-live="polite"></p>
+  </div>
   <div id="reticle" hidden aria-hidden="true"></div>
   <!-- PWA : état de la connexion, toujours visible (mis à jour par src/scripts/pwa.mjs) -->
   <div id="net-badge" class="net-badge" data-state="online" role="status" aria-live="polite">

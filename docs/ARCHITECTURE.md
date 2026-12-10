@@ -8,7 +8,7 @@ ou en mode bureau (souris et clavier).
 
 | Technologie | Version | Rôle |
 |---|---|---|
-| Three.js (`three/webgpu`) | r187 | Moteur 3D : scène, caméra, géométries, matériaux, chargement, XR |
+| Three.js (`three/webgpu`) | r187 | Scène, caméras, géométries, matériaux, chargement des modèles et commandes WebGPU |
 | WebGPU | API du navigateur | Rendu graphique de toute la scène, en mode bureau comme en VR |
 | TSL (Three Shading Language) | inclus dans Three.js | Shaders écrits en JavaScript, compilés en WGSL pour WebGPU |
 | WebXR Device API | API du navigateur | Session `immersive-vr`, `local-floor`, pose de la tête, des yeux et des manettes, événements gâchette et grip |
@@ -56,6 +56,9 @@ de renderer ni de session VR : il reçoit `engine`, `interaction` et `teleport` 
 5. La scène de départ est chargée : `BodyScene` (le corps humain), ou `TestScene` avec `?test` dans l'adresse.
 6. `engine.start()` lance la boucle de rendu (`setAnimationLoop`).
 
+Le bouton VR devient utilisable lorsque le support de la session immersive est confirmé et que le moteur est prêt. Le panneau
+facultatif `?debugXR=1` observe le gestionnaire et le présentateur. [Diagnostic WebXR](WEBXR_DEVICE_API.md#panneau-facultatif-et-export-json).
+
 ## 4. Une image de la boucle de rendu
 
 ```
@@ -71,34 +74,36 @@ setAnimationLoop  →  Engine._loop(timestamp)
 ## 5. WebGPU et VR : comment la scène arrive dans le casque
 
 ```
-navigator.xr.requestSession('immersive-vr', { requiredFeatures: ['local-floor'] })   ← XRManager
+navigator.xr.requestSession('immersive-vr', options)                         ← XRManager
         │
-        ▼  à chaque image du casque : session.requestAnimationFrame(onFrame)          ← XRPresenter
-frame.getViewerPose(localFloor)  → tête (engine.camera) + 2 vues (projection, position de chaque œil)
+        ▼  session.requestAnimationFrame(onFrame)                             ← XRPresenter
+frame.getViewerPose(localFloor)  → tête (engine.camera) + vues actives (pose, projection)
 frame.getPose(inputSource.targetRaySpace / gripSpace) → rayon et main de chaque manette
         │
         ▼
 engine.step()      → Interaction, Teleport, niveaux (même code qu'en mode bureau)
-WebGPURenderer.render(scene, ArrayCamera)   → les deux yeux en UNE passe WebGPU (shaders WGSL)
+WebGPURenderer.render(scene, ArrayCamera) → une sous-caméra par vue valide, projection WebGPU et viewport
         │
         ▼
-copie de l'image : texImage2D(canvas WebGPU) + blitFramebuffer → XRWebGLLayer → casque
+texImage2D(canvas WebGPU) + blitFramebuffer → framebuffer XRWebGLLayer → compositeur XR
 ```
 
-- Le rendu est **entièrement WebGPU**. La couche WebGL (`XRWebGLLayer`) ne sert que de sortie : elle ne dessine rien.
-- Pourquoi une couche WebGL ? La couche WebGPU (`XRGPUBinding`, module *WebXR/WebGPU Binding*) est encore un brouillon
-  du W3C, derrière des drapeaux expérimentaux de Chrome, et Immersive Web Emulator ne la propose pas.
-  Quand elle sera disponible, seule la méthode `XRPresenter._present()` changera.
-- Pendant la VR, la boucle du mode bureau est arrêtée : c'est le casque qui rythme les images.
+- Three.js r187 dessine la scène en WebGPU. Le pont WebGL 2 copie la couleur dans le framebuffer de la couche XR.
+- Après chaque mise à jour du jeu, le présentateur compose les poses des yeux avec le repère du joueur. Il ajuste les projections
+  et les rectangles aux vues actives renvoyées par WebXR.
+- Pendant la session immersive, la boucle du mode bureau est suspendue. Le runtime WebXR planifie les callbacks XR.
+- Le framebuffer est validé dans le callback. Une session ouverte et une première image soumise correspondent à deux états distincts.
+
+Les diagrammes de session, les API natives et la comparaison avec `XRGPUBinding` figurent dans [WEBXR_DEVICE_API.md](WEBXR_DEVICE_API.md).
 
 ## 6. Communication entre les modules
 
 | Mécanisme | Utilisé pour | Exemple |
 |---|---|---|
 | `engine.onUpdate(cb)` | Code exécuté à chaque image | animer le cœur, mettre à jour le raycasting |
-| Événements `THREE.EventDispatcher` | Signaux du moteur | `sessionstart`, `sessionend`, `select`, `squeezestart`, `squeezeend` |
+| Événements `THREE.EventDispatcher` | Signaux du cycle de vie, des entrées et du transfert | `sessionstart`, `sessionend`, `inputlost`, `select`, `squeezestart`, `squeeze`, `squeezeend`, `firstframe`, `framesubmitted` |
 | `EventBus` (Melek) | Événements du jeu | `missionSuccess`, `levelUnlocked`, `objectSelected` |
-| Callbacks d'`interaction.addSelectable` | Réaction à un objet visé, sélectionné ou saisi | `onHover`, `onSelect`, `onGrab`, `onRelease` |
+| Callbacks d'`interaction.addSelectable` | Réaction à un objet visé, sélectionné ou saisi | `onHover`, `onSelect`, `onGrab`, `onRelease`, `onCancel` |
 
 ## 7. Patrons de conception
 

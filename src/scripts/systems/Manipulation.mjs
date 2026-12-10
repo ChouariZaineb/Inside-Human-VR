@@ -52,14 +52,22 @@ export class Manipulation {
 		this.desktop = desktop;
 		this.interaction = interaction;
 
-		/** Palier de rotation déjà déclenché, par manette (évite d'enchaîner les paliers). @private */
+		/** Palier de rotation déjà déclenché, par manette. @private */
 		this._snapLatched = [ false, false ];
+		this._awaitingNeutral = new Set();
 
 		/** Touches de rotation enfoncées en mode bureau. @private */
 		this._keys = { q: false, e: false };
 
 		this._onWheel = this._onWheel.bind( this );
 		this._onKey = this._onKey.bind( this );
+		this._onInputLost = ( { controller } ) => {
+
+			this._snapLatched[ controller.userData.index ] = false;
+			this._awaitingNeutral.add( controller );
+
+		};
+		xr.addEventListener( 'inputlost', this._onInputLost );
 		window.addEventListener( 'wheel', this._onWheel, { passive: true } );
 		window.addEventListener( 'keydown', this._onKey );
 		window.addEventListener( 'keyup', this._onKey );
@@ -84,9 +92,15 @@ export class Manipulation {
 
 		this.xr.controllers.forEach( ( controller, i ) => {
 
-			if ( ! controller.userData.connected ) return;
+			if ( ! controller.userData.connected || ! controller.visible ) return;
 
 			const { x, y } = this.xr.getThumbstick( controller );
+			if ( this._awaitingNeutral.has( controller ) ) {
+
+				if ( Math.abs( x ) > DEAD_ZONE || Math.abs( y ) > DEAD_ZONE ) return;
+				this._awaitingNeutral.delete( controller );
+
+			}
 			const held = this.interaction.getHeld( 'vr-' + i );
 
 			if ( held ) {
@@ -179,6 +193,7 @@ export class Manipulation {
 		window.removeEventListener( 'wheel', this._onWheel );
 		window.removeEventListener( 'keydown', this._onKey );
 		window.removeEventListener( 'keyup', this._onKey );
+		this.xr.removeEventListener( 'inputlost', this._onInputLost );
 		this._unsubscribe();
 
 	}

@@ -2,7 +2,7 @@
  * Interaction.mjs — Pointage et sélection d'objets (raycasting).
  *
  * Un seul code de raycasting, deux stratégies d'entrée (patron Strategy) :
- *   - VR     : un rayon par manette, sélection à la gâchette, saisie au bouton grip ;
+ *   - VR     : rayons des manettes et des mains, gestes de pincement articulaires ;
  *   - bureau : un rayon depuis le centre de l'écran (réticule), sélection au clic gauche,
  *              saisie en maintenant le clic droit.
  *
@@ -36,7 +36,7 @@ import { RAY_LENGTH } from '../core/XRManager.mjs';
  * @typedef {Object} SelectEvent
  * @property {THREE.Object3D} object - L'objet enregistré.
  * @property {THREE.Vector3} point - Point touché (coordonnées monde).
- * @property {'vr'|'desktop'} source - Stratégie d'entrée utilisée.
+ * @property {'vr'|'hand'|'desktop'|'webcam'} source - Stratégie d'entrée utilisée.
  */
 
 /**
@@ -46,11 +46,15 @@ import { RAY_LENGTH } from '../core/XRManager.mjs';
  * @property {boolean} [highlight=true] - Surbrillance automatique (émissive) au survol.
  * @property {number} [highlightColor=0x444444] - Couleur émissive de surbrillance.
  * @property {boolean} [grabbable=false] - L'objet peut être saisi (grip en VR, clic droit en bureau).
+ * @property {number} [handGrabNear] - Distance main-cible en mètres au-delà de laquelle un pincement sélectionne le même objet.
+ * @property {() => boolean} [canGrab] - Indique si l'objet peut être saisi dans son état actuel.
  * @property {(event: { object, source }) => void} [onGrab] - L'objet vient d'être saisi.
  * @property {(event: { object, position: THREE.Vector3, source }) => void} [onRelease] - L'objet est lâché (position monde).
+ * @property {(event: { object, source, reason }) => void} [onCancel] - La saisie a été annulée et la pose initiale restaurée.
  */
 
 const SCREEN_CENTER = new THREE.Vector2( 0, 0 );
+const WEBCAM_POINTER = 'webcam';
 
 export class Interaction {
 
@@ -77,20 +81,39 @@ export class Interaction {
 		/** @private */
 		this._raycaster = new THREE.Raycaster();
 
-		/** Objets tenus : id du pointeur → { object, parent, holder }. @private */
+		/** Objets tenus et leur pose avant la saisie, indexés par pointeur. @private */
 		this._held = new Map();
+
+		/** Sélections à confirmer au relâchement du pincement sur la même cible. @private */
+		this._pendingSelections = new Map();
+		this._webcamPointer = null;
 
 		/** Objet visé à l'image précédente, par pointeur (pour vibrer à l'arrivée sur un objet). @private */
 		this._previousHit = new Map();
 
-		// Les deux stratégies d'entrée déclenchent la même sélection et la même saisie.
-		xr.addEventListener( 'select', ( event ) => this._select( 'vr-' + event.controller.userData.index, 'vr' ) );
-		desktop.addEventListener( 'select', () => this._select( 'desktop', 'desktop' ) );
+		this._listeners = [
+			[ xr, 'select', ( { controller, rayMatrix } ) =>
+				this._select( pointerIdFor( controller ), 'vr', this._xrEventHit( rayMatrix ) ) ],
+			[ xr, 'squeezestart', ( { controller, rayMatrix } ) =>
+				this._grab( pointerIdFor( controller ), controller, 'vr', this._xrEventHit( rayMatrix ), rayMatrix ) ],
+			[ xr, 'squeeze', ( { controller, rayMatrix } ) => {
 
-		xr.addEventListener( 'squeezestart', ( event ) => this._grab( 'vr-' + event.controller.userData.index, event.controller, 'vr' ) );
-		xr.addEventListener( 'squeezeend', ( event ) => this._release( 'vr-' + event.controller.userData.index, 'vr' ) );
-		desktop.addEventListener( 'grabstart', () => this._grab( 'desktop', engine.camera, 'desktop' ) );
-		desktop.addEventListener( 'grabend', () => this._release( 'desktop', 'desktop' ) );
+				if ( rayMatrix ) this._release( pointerIdFor( controller ), rayMatrix );
+
+			} ],
+			[ xr, 'squeezeend', ( { controller } ) => this._cancel( pointerIdFor( controller ), 'squeeze-cancelled' ) ],
+			[ xr, 'inputlost', ( { controller, reason } ) => this._invalidatePointer( pointerIdFor( controller ), reason ) ],
+			[ desktop, 'select', () => this._select( 'desktop', 'desktop', this._hits.get( 'desktop' ) ) ],
+			[ desktop, 'grabstart', () => this._grab( 'desktop', engine.camera, 'desktop', this._hits.get( 'desktop' ) ) ],
+			[ desktop, 'grabend', () => this._release( 'desktop' ) ],
+			[ desktop, 'unlock', () => this._invalidatePointer( 'desktop', 'pointer-unlocked' ) ]
+		];
+		if ( xr.handTracking ) this._listeners.push(
+			[ xr.handTracking, 'pinchstart', ( { pointer } ) => this._startHandPinch( pointer ) ],
+			[ xr.handTracking, 'pinchend', ( { pointer } ) => this._endHandPinch( pointer ) ],
+			[ xr.handTracking, 'handlost', ( { pointer, reason } ) => this._invalidatePointer( pointer.id, reason ) ]
+		);
+		for ( const [ dispatcher, type, handler ] of this._listeners ) dispatcher.addEventListener( type, handler );
 
 		this._unsubscribe = engine.onUpdate( () => this.update() );
 
@@ -113,12 +136,14 @@ export class Interaction {
 	 */
 	removeSelectable( object ) {
 
-		for ( const [ id, held ] of this._held ) if ( held.object === object ) this._release( id, null, false );
+		for ( const [ id, held ] of this._held ) if ( held.object === object ) this._cancel( id, 'selectable-removed' );
 		if ( this._hovered.has( object ) ) this._setHovered( object, false );
 		this._hovered.delete( object );
 		this._selectables.delete( object );
 
 		for ( const [ id, hit ] of this._hits ) if ( hit.object === object ) this._hits.delete( id );
+		for ( const [ id, previous ] of this._previousHit ) if ( previous === object ) this._previousHit.delete( id );
+		for ( const [ id, target ] of this._pendingSelections ) if ( target === object ) this._pendingSelections.delete( id );
 
 	}
 
@@ -126,6 +151,59 @@ export class Interaction {
 	clear() {
 
 		for ( const object of [ ...this._selectables.keys() ] ) this.removeSelectable( object );
+
+	}
+
+	/** Position courante de l’index dans le plan image de la caméra bureau, en NDC. */
+	setWebcamPointer( point ) {
+
+		this._webcamPointer = point;
+
+	}
+
+	beginWebcamPinch( holder, graspOrgan, placeHolder ) {
+
+		const hit = this._webcamHit();
+		if ( ! hit ) return null;
+		const options = this._selectables.get( hit.object );
+		if ( options.grabbable && ( options.handGrabNear === undefined || graspOrgan ) ) {
+
+			placeHolder( hit.point );
+			return this._grab( WEBCAM_POINTER, holder, 'webcam', hit ) ? 'grab' : null;
+
+		}
+		if ( options.onSelect ) this._pendingSelections.set( WEBCAM_POINTER, hit.object );
+		return null;
+
+	}
+
+	endWebcamPinch() {
+
+		if ( this._release( WEBCAM_POINTER ) ) return 'release';
+		return this._confirmPointerSelection( WEBCAM_POINTER, 'webcam', this._webcamHit() ) ? 'select' : null;
+
+	}
+
+	cancelWebcamPinch( reason ) {
+
+		const held = this.getHeld( WEBCAM_POINTER );
+		this.setWebcamPointer( null );
+		this._invalidatePointer( WEBCAM_POINTER, reason );
+		return Boolean( held );
+
+	}
+
+	_webcamHit() {
+
+		if ( this.engine.isVR() || this.desktop.isLocked || ! this._webcamPointer ) return null;
+		return this._raycast( { setRay: ( raycaster ) => this._setScreenRay( raycaster, this._webcamPointer ) } );
+
+	}
+
+	_setScreenRay( raycaster, point ) {
+
+		this.engine.camera.updateWorldMatrix( true, false );
+		raycaster.setFromCamera( point, this.engine.camera );
 
 	}
 
@@ -167,6 +245,7 @@ export class Interaction {
 	dispose() {
 
 		this.clear();
+		for ( const [ dispatcher, type, handler ] of this._listeners ) dispatcher.removeEventListener( type, handler );
 		this._unsubscribe();
 
 	}
@@ -184,18 +263,18 @@ export class Interaction {
 			for ( const controller of this.xr.controllers ) {
 
 				const source = controller.userData.inputSource;
-				if ( ! controller.userData.connected || ! source || source.targetRayMode !== 'tracked-pointer' ) continue;
+				if ( ! controller.userData.connected || ! controller.visible || source?.targetRayMode !== 'tracked-pointer' ) continue;
 
 				pointers.push( {
-					id: 'vr-' + controller.userData.index,
-					setRay: ( raycaster ) => {
-
-						controller.updateWorldMatrix( true, false );
-						raycaster.setFromXRController( controller );
-
-					},
+					id: pointerIdFor( controller ),
+					setRay: ( raycaster ) => setTrackedRay( raycaster, controller ),
 					line: controller.userData.line
 				} );
+
+			}
+			for ( const { id, ray, line } of this.xr.handTracking?.getPointers() ?? [] ) {
+
+				pointers.push( { id, line, setRay: ( raycaster ) => setTrackedRay( raycaster, ray ) } );
 
 			}
 
@@ -203,18 +282,79 @@ export class Interaction {
 
 			pointers.push( {
 				id: 'desktop',
-				setRay: ( raycaster ) => {
-
-					this.engine.camera.updateWorldMatrix( true, false );
-					raycaster.setFromCamera( SCREEN_CENTER, this.engine.camera );
-
-				},
+				setRay: ( raycaster ) => this._setScreenRay( raycaster, SCREEN_CENTER ),
 				line: null
 			} );
+
+		} else if ( this._webcamPointer ) {
+
+			pointers.push( { id: WEBCAM_POINTER, setRay: ( raycaster ) => this._setScreenRay( raycaster, this._webcamPointer ) } );
 
 		}
 
 		return pointers;
+
+	}
+
+	/** Vise à partir de la pose fournie par la frame de l'événement XR. @private */
+	_xrEventHit( rayMatrix ) {
+
+		if ( ! rayMatrix ) return null;
+		const player = this.engine.player;
+		player.updateWorldMatrix( true, false );
+		const matrixWorld = new THREE.Matrix4().fromArray( rayMatrix ).premultiply( player.matrixWorld );
+		return this._raycast( {
+			setRay: ( { ray } ) => {
+
+				ray.origin.setFromMatrixPosition( matrixWorld );
+				ray.direction.set( 0, 0, -1 ).transformDirection( matrixWorld );
+
+			}
+		} );
+
+	}
+
+	/** Un pincement prend une cible saisissable ou arme une sélection relâchée sur la même cible. */
+	_startHandPinch( pointer ) {
+
+		const { id, ray, holder } = pointer;
+		const hit = this._raycast( { setRay: ( raycaster ) => setTrackedRay( raycaster, ray ) } );
+		if ( ! hit ) return;
+		const options = this._selectables.get( hit.object );
+		const nearEnough = options.handGrabNear === undefined ||
+			holder.getWorldPosition( new THREE.Vector3() ).distanceTo( hit.point ) <= options.handGrabNear;
+		if ( options.grabbable && nearEnough ) {
+
+			if ( this._grab( id, holder, 'hand', hit ) ) this.xr.recordHandInteraction( pointer, 'grab' );
+
+		} else if ( options.onSelect ) {
+
+			this._pendingSelections.set( id, hit.object );
+
+		}
+
+	}
+
+	/** La pose du holder est déjà celle de l’image fraîche qui a ouvert le pincement. */
+	_endHandPinch( pointer ) {
+
+		const { id, ray } = pointer;
+		if ( this._release( id ) ) {
+
+			this.xr.recordHandInteraction( pointer, 'release' );
+			return;
+
+		}
+		const hit = this._raycast( { setRay: ( raycaster ) => setTrackedRay( raycaster, ray ) } );
+		if ( this._confirmPointerSelection( id, 'hand', hit ) ) this.xr.recordHandInteraction( pointer, 'select' );
+
+	}
+
+	_confirmPointerSelection( id, source, hit ) {
+
+		const target = this._pendingSelections.get( id );
+		this._pendingSelections.delete( id );
+		return Boolean( target && hit?.object === target && this._select( id, source, hit ) );
 
 	}
 
@@ -262,15 +402,16 @@ export class Interaction {
 	}
 
 	/** @private */
-	_select( pointerId, source ) {
+	_select( pointerId, source, hit ) {
 
-		const hit = this._hits.get( pointerId );
 		if ( ! hit ) return;
 
 		this._vibrate( pointerId, 0.6, 50 );
 
 		const options = this._selectables.get( hit.object );
-		if ( options && options.onSelect ) options.onSelect( { object: hit.object, point: hit.point, source } );
+		if ( ! options?.onSelect ) return false;
+		options.onSelect( { object: hit.object, point: hit.point, source } );
+		return true;
 
 	}
 
@@ -279,22 +420,25 @@ export class Interaction {
 	 * `attach` conserve sa position dans le monde au moment de la saisie.
 	 * @private
 	 */
-	_grab( pointerId, holder, source ) {
+	_grab( pointerId, holder, source, hit, rayMatrix ) {
 
-		if ( this._held.has( pointerId ) ) return;
-
-		const hit = this._hits.get( pointerId );
-		if ( ! hit ) return;
-
-		const options = this._selectables.get( hit.object );
-		if ( ! options || ! options.grabbable ) return;
+		if ( ! hit || this._held.has( pointerId ) || this.isHeld( hit.object ) ) return;
 
 		const object = hit.object;
-		this._held.set( pointerId, { object, parent: object.parent } );
+		const options = this._selectables.get( object );
+		if ( ! options?.grabbable || ( options.canGrab && ! options.canGrab() ) ) return;
+
+		this._held.set( pointerId, {
+			object, holder, source, parent: object.parent,
+			position: object.position.clone(), quaternion: object.quaternion.clone(), scale: object.scale.clone(),
+			matrix: object.matrixAutoUpdate ? null : object.matrix.clone()
+		} );
+		if ( rayMatrix ) holder.matrix.fromArray( rayMatrix );
 		holder.attach( object );
 		this._vibrate( pointerId, 0.8, 70 );
 
 		if ( options.onGrab ) options.onGrab( { object, source } );
+		return true;
 
 	}
 
@@ -302,22 +446,79 @@ export class Interaction {
 	 * Lâche l'objet tenu : il revient dans sa scène d'origine, à l'endroit où on l'a lâché.
 	 * @private
 	 */
-	_release( pointerId, source, notify = true ) {
+	_release( pointerId, rayMatrix ) {
 
 		const held = this._held.get( pointerId );
 		if ( ! held ) return;
 		this._held.delete( pointerId );
 
-		const { object, parent } = held;
+		const { object, parent, holder, source } = held;
+		if ( rayMatrix ) {
+
+			holder.matrix.fromArray( rayMatrix );
+			holder.updateWorldMatrix( true, true );
+
+		}
 		if ( parent ) parent.attach( object );
+		else {
+
+			object.updateWorldMatrix( true, false );
+			object.matrix.copy( object.matrixWorld ).decompose( object.position, object.quaternion, object.scale );
+			object.removeFromParent();
+
+		}
 		this._vibrate( pointerId, 0.3, 30 );
 
 		const options = this._selectables.get( object );
-		if ( notify && options && options.onRelease ) {
+		options?.onRelease?.( { object, position: object.getWorldPosition( new THREE.Vector3() ), source } );
+		return true;
 
-			options.onRelease( { object, position: object.getWorldPosition( new THREE.Vector3() ), source } );
+	}
+
+	/** Restaure la pose d'avant la prise. Seul onRelease peut valider un dépôt. @private */
+	_cancel( pointerId, reason ) {
+
+		const held = this._held.get( pointerId );
+		if ( ! held ) return;
+		this._held.delete( pointerId );
+
+		const { object, parent, position, quaternion, scale, matrix, source } = held;
+		if ( parent ) parent.add( object );
+		else object.removeFromParent();
+		object.position.copy( position );
+		object.quaternion.copy( quaternion );
+		object.scale.copy( scale );
+		if ( matrix ) object.matrix.copy( matrix );
+		object.updateWorldMatrix( true, true );
+		this._selectables.get( object )?.onCancel?.( { object, source, reason } );
+		if ( source === 'hand' ) this.xr.recordHandInteraction( { handedness: pointerId.slice( 'hand-'.length ) }, 'cancel', reason );
+
+	}
+
+	/** Annule la prise et le survol de ce pointeur. @private */
+	_invalidatePointer( pointerId, reason ) {
+
+		const object = this._hits.get( pointerId )?.object;
+		this._pendingSelections.delete( pointerId );
+		this._hits.delete( pointerId );
+		this._previousHit.delete( pointerId );
+		if ( object && ! [ ...this._hits.values() ].some( ( hit ) => hit.object === object ) && this._hovered.delete( object ) ) {
+
+			this._setHovered( object, false );
 
 		}
+		this._cancel( pointerId, reason );
+
+	}
+
+	/**
+	 * Objet visé par un pointeur à la dernière mise à jour, ou null.
+	 * @param {string} pointerId
+	 * @returns {?THREE.Object3D}
+	 */
+	getPointed( pointerId ) {
+
+		return this._hits.get( pointerId )?.object ?? null;
 
 	}
 
@@ -366,6 +567,19 @@ export class Interaction {
 		if ( options.onHover ) options.onHover( { object, hovered } );
 
 	}
+
+}
+
+function setTrackedRay( raycaster, target ) {
+
+	target.updateWorldMatrix( true, false );
+	raycaster.setFromXRController( target );
+
+}
+
+function pointerIdFor( controller ) {
+
+	return 'vr-' + controller.userData.index;
 
 }
 

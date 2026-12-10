@@ -5,6 +5,8 @@ import { fileURLToPath } from 'node:url';
 
 const root = await realpath(fileURLToPath(new URL('../../../', import.meta.url)));
 const port = Number(process.argv[2] ?? 5180);
+const iwerPath = '/_local/iwer.mjs';
+const iwerFile = new URL('../../../../node_modules/iwer/build/iwer.module.min.js', import.meta.url);
 const types = {
   '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.mjs': 'text/javascript; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
@@ -14,6 +16,14 @@ const types = {
   '.ogg': 'audio/ogg', '.wav': 'audio/wav',
 };
 
+function send(req, res, type, body) {
+  res.writeHead(200, {
+    'Content-Type': type,
+    'Content-Length': body.length,
+    'Cache-Control': 'no-store',
+  }).end(req.method === 'HEAD' ? undefined : body);
+}
+
 createServer(async (req, res) => {
   try {
     if (req.method !== 'GET' && req.method !== 'HEAD') {
@@ -21,6 +31,10 @@ createServer(async (req, res) => {
       return;
     }
     const pathname = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
+    if (pathname === iwerPath) {
+      send(req, res, types['.mjs'], await readFile(iwerFile));
+      return;
+    }
     const name = pathname === '/' ? 'index.html' : pathname.slice(1);
     const file = await realpath(resolve(root, name));
     const path = relative(root, file).split(sep).join('/');
@@ -31,15 +45,14 @@ createServer(async (req, res) => {
       return;
     }
     const extension = extname(file);
-    const content = await readFile(file);
-    const body = path.startsWith('scripts/') && extension === '.mjs'
-      ? Buffer.concat([Buffer.from('import.meta.env = { BASE_URL: "/", DEV: true, PROD: false, MODE: "development", SSR: false };\n'), content])
-      : content;
-    res.writeHead(200, {
-      'Content-Type': types[extension] ?? 'application/octet-stream',
-      'Content-Length': body.length,
-      'Cache-Control': 'no-store',
-    }).end(req.method === 'HEAD' ? undefined : body);
+    let body = await readFile(file);
+    if (path === 'index.html') {
+      // Le serveur sans Vite résout l’import dynamique d’IWER depuis son bundle ESM local.
+      body = Buffer.from(body.toString('utf8').replace('"imports": {', `"imports": {\n    "iwer": "${iwerPath}",`));
+    } else if (path.startsWith('scripts/') && extension === '.mjs') {
+      body = Buffer.concat([Buffer.from('import.meta.env = { BASE_URL: "/", DEV: true, PROD: false, MODE: "development", SSR: false };\n'), body]);
+    }
+    send(req, res, types[extension] ?? 'application/octet-stream', body);
   } catch {
     res.writeHead(404).end();
   }

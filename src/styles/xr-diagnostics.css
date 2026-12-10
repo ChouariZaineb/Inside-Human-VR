@@ -1,0 +1,59 @@
+#xr-diagnostics {
+	position: fixed;
+	z-index: 19;
+	inset-inline-start: max( 0.75rem, env( safe-area-inset-left ) );
+	inset-block-end: max( 0.75rem, env( safe-area-inset-bottom ) );
+	box-sizing: border-box;
+	max-inline-size: min( 24rem, calc( 100vw - 1.5rem ) );
+	border: 1px solid #688295;
+	border-radius: 0.6rem;
+	background: #102131;
+	color: #f2f7fc;
+	font: 0.85rem/1.45 system-ui, sans-serif;
+	box-shadow: 0 0.35rem 1.35rem #0008;
+}
+
+#xr-diagnostics[open] {
+	inline-size: min( 24rem, 59vw );
+}
+
+#xr-diagnostics summary {
+	padding: 0.55rem 0.75rem;
+	cursor: pointer;
+	font-weight: 700;
+}
+
+#xr-diagnostics .xr-diagnostics-content {
+	max-block-size: min( 50vh, 24rem );
+	overflow: auto;
+	overscroll-behavior: contain;
+	padding: 0 0.75rem 0.75rem;
+}
+
+#xr-diagnostics dl {
+	margin: 0 0 0.75rem;
+}
+
+#xr-diagnostics dt {
+	color: #adc3d6;
+}
+
+#xr-diagnostics dd {
+	margin: 0 0 0.4rem;
+	overflow-wrap: anywhere;
+}
+
+#xr-diagnostics button {
+	cursor: pointer;
+	border: 1px solid #adc3d6;
+	border-radius: 0.35rem;
+	padding: 0.4rem 0.55rem;
+	background: #1c374d;
+	color: inherit;
+	font: inherit;
+}
+
+#xr-diagnostics :is( summary, button ):focus-visible {
+	outline: 2px solid #90f5ec;
+	outline-offset: -2px;
+}

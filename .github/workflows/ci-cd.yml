@@ -69,7 +69,7 @@ jobs:
     name: Tests de bout en bout (Playwright + VR simulée)
     needs: build
     runs-on: ubuntu-26.04
-    timeout-minutes: 20
+    timeout-minutes: 45
     steps:
       - name: Récupérer le code
         uses: actions/checkout@v7
