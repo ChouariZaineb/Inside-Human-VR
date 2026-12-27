@@ -9,6 +9,12 @@ flowchart LR
     U5(["Consulter le score et la progression"])
     U6(["Reprendre la partie"])
     U7(["Entrer en VR ou jouer en mode bureau"])
+    U8(["Voir le corps sur sa table (réalité augmentée)<br/>hit-test, anchors, plane-detection"])
+    U9(["Explorer en AR avec la pièce réelle<br/>depth-sensing, light-estimation, mesh-detection"])
+    U10(["Faire apparaître les poumons sur l'affiche<br/>image-tracking"])
+    U11(["Sélectionner avec les mains<br/>hand-tracking"])
+    U12(["Lire sous-titres et légende<br/>dom-overlay, layers"])
+    U13(["Vérifier les capacités de l'appareil"])
   end
   E --> U7
   E --> U1
@@ -17,6 +23,12 @@ flowchart LR
   E --> U4
   E --> U5
   E --> U6
+  E --> U8
+  E --> U10
+  E --> U11
+  E --> U12
+  P --> U13
   P --> U5
+  U9 -. "étend" .-> U8
   U1 -. "inclut" .-> U2
   U3 -. "étend : erreur" .-> U2

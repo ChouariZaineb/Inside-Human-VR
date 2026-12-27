@@ -26,6 +26,9 @@ import { restoreProgress, bindProgressAutoSave } from './data/Storage.mjs';
 import { Voice } from './core/Voice.mjs';
 import { Effects } from './systems/Effects.mjs';
 import { loadLevelContent } from './levels/BaseLevel.mjs';
+import { XR_FEATURES, apiPresent, detectModes } from './xr/XRCapabilities.mjs';
+import { HandTracking } from './xr/features/handTracking.mjs';
+import { createLegendPanel } from './ui/legend.mjs';
 import { registerServiceWorker, initNetworkBadge, initInstallButton } from './pwa.mjs';
 import { AudioManager } from './core/AudioManager.mjs';
 import { mountDashboard } from './systems/Dashboard.mjs';
@@ -173,10 +176,11 @@ desktop.addEventListener('unlock', () => {
   audio.setOrgan(null);
 });
 
-xr.addEventListener( 'sessionstart', () => {
+xr.addEventListener( 'sessionstart', ( { mode } ) => {
 
 	desktop.setEnabled( false );
 	home.hidden = true;
+	if ( mode === 'immersive-ar' ) return; // la réalité augmentée gère son propre affichage (ARExperience)
 
 	// Son en VR : débloqué, ambiance du niveau en cours, puis lecture de son introduction (touche V = muet).
 	// L'écouteur audio suit déjà la caméra, que XRPresenter place sur la tête à chaque image.
@@ -262,6 +266,76 @@ eventBus.on( EVENTS.LUNGS_TOUR_REQUESTED, async ( { source } = {} ) => {
 
 	}
 	lungsTour.start( 0, { source } );
+
+} );
+
+// Mains suivies (WebXR hand-tracking), en VR comme en AR : affichage discret ; le pincement sélectionne.
+const hands = new HandTracking( { parent: engine.player, xr } );
+xr.addEventListener( 'sessionstart', () => hands.init( xr.session, xr.presenter.referenceSpace ) );
+xr.addEventListener( 'sessionend', () => hands.dispose() );
+xr.presenter.addEventListener( 'frame', ( { frame } ) => hands.update( frame ) );
+
+// Couches WebXR (layers) : ?nolayers force le rendu classique (dépannage pendant une démonstration).
+xr.presenter.allowLayers = ! new URLSearchParams( location.search ).has( 'nolayers' );
+
+// En VR, les sous-titres et la légende de la visite passent dans des couches nettes quand c'est possible.
+let tourLegend = null;
+eventBus.on( EVENTS.LUNGS_TOUR_STARTED, () => {
+
+	if ( ! engine.isVR() || ! lungsTour ) return;
+	tourLegend ??= createLegendPanel();
+	tourLegend.mesh.position.set( 0, 0.08, - 1.7 );
+	lungsTour.panel.vrGroup.add( tourLegend.mesh );
+	xr.presenter.layers.attach( 'visite-texte', lungsTour.panel.vrText );
+	xr.presenter.layers.attach( 'visite-legende', tourLegend );
+
+} );
+eventBus.on( EVENTS.LUNGS_TOUR_ENDED, () => {
+
+	xr.presenter.layers.detach( 'visite-texte' );
+	xr.presenter.layers.detach( 'visite-legende' );
+	tourLegend?.mesh.removeFromParent();
+
+} );
+
+// Réalité augmentée « Voir sur ma table » : le bouton n'apparaît que si l'appareil prend en charge immersive-ar.
+// Le module est chargé avant le clic, pour que la demande de session reste un geste de l'utilisateur.
+detectModes().then( async ( modes ) => {
+
+	if ( ! modes[ 'immersive-ar' ] ) return;
+	const button = document.getElementById( 'btn-ar' );
+	const [ { ARExperience }, content ] = await Promise.all( [ import( './xr/ARExperience.mjs' ), loadLevelContent( 'lungs' ) ] );
+	const ar = new ARExperience( {
+		engine, xr, interaction, audio, voice,
+		chapters: content.apercu.chapitres,
+		overlayRoot: document.getElementById( 'ar-overlay' )
+	} );
+	await ar.prepare();
+	const preferGpuDepth = new URLSearchParams( location.search ).get( 'depth' ) === 'gpu';
+	button.addEventListener( 'click', async () => {
+
+		if ( ! await ar.enter( { preferGpuDepth } ) ) status.textContent = 'La réalité augmentée n\'a pas pu démarrer.';
+
+	} );
+	button.hidden = false;
+	if ( window.app ) window.app.ar = ar;
+	window.__ar = ar;
+
+} ).catch( ( error ) => console.warn( 'Réalité augmentée indisponible :', error.message ) );
+
+// Accueil : panneau « Capacités de l'appareil » (WebXR Device API), détection au premier dépliage.
+document.getElementById( 'xr-panel' )?.addEventListener( 'toggle', async ( event ) => {
+
+	const list = document.getElementById( 'xr-capabilities' );
+	if ( ! event.target.open || list.dataset.done ) return;
+	list.dataset.done = '1';
+	const modes = await detectModes();
+	const line = ( label, ok, text ) => `<li><b>${label}</b><em data-ok="${ok}">${text}</em></li>`;
+	list.innerHTML = [
+		line( 'Session VR', Boolean( modes[ 'immersive-vr' ] ), modes[ 'immersive-vr' ] ? 'prise en charge' : 'non' ),
+		line( 'Session AR', Boolean( modes[ 'immersive-ar' ] ), modes[ 'immersive-ar' ] ? 'prise en charge' : 'non' ),
+		...XR_FEATURES.map( ( feature ) => line( feature.nom, apiPresent( feature ), apiPresent( feature ) ? 'API présente' : 'absente' ) )
+	].join( '' );
 
 } );
 

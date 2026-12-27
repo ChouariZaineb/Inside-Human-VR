@@ -22,6 +22,7 @@
 import * as THREE from 'three/webgpu';
 import { XRControllerModelFactory } from 'three/addons/webxr/XRControllerModelFactory.js';
 import { XRPresenter } from './XRPresenter.mjs';
+import { eventBus, EVENTS } from '../systems/EventBus.mjs';
 
 /** Longueur par défaut du rayon des manettes (m). */
 export const RAY_LENGTH = 5;
@@ -30,7 +31,8 @@ export const RAY_LENGTH = 5;
 const SESSION_INIT = {
 	requiredFeatures: [ 'local-floor' ],
 	// 'hand-tracking' : le pincement des doigts déclenche le même événement « select » que la gâchette.
-	optionalFeatures: [ 'bounded-floor', 'hand-tracking' ]
+	// 'layers' : panneaux de texte nets (xr/features/layers.mjs).
+	optionalFeatures: [ 'bounded-floor', 'hand-tracking', 'layers' ]
 };
 
 export class XRManager extends THREE.EventDispatcher {
@@ -138,6 +140,13 @@ export class XRManager extends THREE.EventDispatcher {
 
 	}
 
+	/** Session en cours, ou null. @type {?XRSession} */
+	get session() {
+
+		return this._session;
+
+	}
+
 	/** Vrai si une session est en cours. @type {boolean} */
 	get isPresenting() {
 
@@ -153,18 +162,23 @@ export class XRManager extends THREE.EventDispatcher {
 	}
 
 	/**
-	 * Démarre une session immersive-vr en espace 'local-floor'.
+	 * Démarre une session immersive en espace 'local-floor' (VR par défaut ; AR pour xr/ARExperience.mjs).
+	 * À appeler depuis un geste de l'utilisateur.
+	 * @param {'immersive-vr'|'immersive-ar'} [mode]
+	 * @param {XRSessionInit} [init]
 	 * @returns {Promise<boolean>} Vrai si la session a démarré.
 	 */
-	async enter() {
+	async enter( mode = 'immersive-vr', init = SESSION_INIT ) {
 
-		if ( ! this.supported || this.isPresenting ) return false;
+		if ( ( mode === 'immersive-vr' && ! this.supported ) || this.isPresenting ) return false;
 
 		try {
 
 			// API WebXR Device : demande d'une session immersive.
-			const session = await navigator.xr.requestSession( 'immersive-vr', SESSION_INIT );
+			const session = await navigator.xr.requestSession( mode, init );
 			this._session = session;
+			/** Mode de la session en cours. */
+			this.mode = mode;
 
 			session.addEventListener( 'inputsourceschange', this._onInputSourcesChange );
 			session.addEventListener( 'selectstart', this._onSelectStart );
@@ -175,22 +189,43 @@ export class XRManager extends THREE.EventDispatcher {
 			this.engine.pauseDesktopLoop( true );
 			this.engine.xrActive = true;
 
-			await this.presenter.start( session );
+			await this.presenter.start( session, { alpha: mode === 'immersive-ar' } );
 			this._onInputSourcesChange( { added: session.inputSources, removed: [] } );
+			this._announceFeatures( session, mode, init );
 
 			this._updateButton();
-			this.dispatchEvent( { type: 'sessionstart' } );
+			this.dispatchEvent( { type: 'sessionstart', mode } );
 			return true;
 
 		} catch ( error ) {
 
-			console.error( '[XR] Impossible de démarrer la session VR :', error );
+			console.error( `[XR] Impossible de démarrer la session ${mode} :`, error );
 			if ( this._session ) this._session.end().catch( () => {} );
 			this._session = null;
 			this.engine.xrActive = false;
 			this.engine.pauseDesktopLoop( false );
-			this.dispatchEvent( { type: 'error', error } );
+			this.dispatchEvent( { type: 'error', error, mode } );
 			return false;
+
+		}
+
+	}
+
+	/**
+	 * Annonce sur l'EventBus les fonctionnalités réellement accordées (session.enabledFeatures),
+	 * et celles demandées mais refusées : chaque système applique alors son repli.
+	 * @private
+	 */
+	_announceFeatures( session, mode, init ) {
+
+		const enabled = session.enabledFeatures ? [ ...session.enabledFeatures ] : [];
+		this.enabledFeatures = enabled;
+		eventBus.emit( EVENTS.XR_SESSION_STARTED, { mode, enabledFeatures: enabled } );
+		for ( const feature of init.optionalFeatures ) {
+
+			const granted = enabled.includes( feature );
+			eventBus.emit( granted ? EVENTS.XR_FEATURE_ENABLED : EVENTS.XR_FEATURE_UNAVAILABLE, { feature, mode } );
+			console.info( `[XR] ${feature} : ${granted ? 'activé' : 'indisponible (repli)'}` );
 
 		}
 
@@ -223,7 +258,11 @@ export class XRManager extends THREE.EventDispatcher {
 		this.engine.pauseDesktopLoop( false );
 
 		this._updateButton();
-		this.dispatchEvent( { type: 'sessionend' } );
+		this.enabledFeatures = [];
+		const mode = this.mode;
+		this.mode = null;
+		eventBus.emit( EVENTS.XR_SESSION_ENDED, { mode } );
+		this.dispatchEvent( { type: 'sessionend', mode } );
 
 	}
 
@@ -369,7 +408,7 @@ export class XRManager extends THREE.EventDispatcher {
 		this.button.disabled = ! this.supported;
 
 		if ( ! this.supported ) this.button.textContent = 'VR non disponible';
-		else this.button.textContent = this.isPresenting ? 'Quitter la VR' : 'Entrer en VR';
+		else this.button.textContent = this.isPresenting && this.mode === 'immersive-vr' ? 'Quitter la VR' : 'Entrer en VR';
 
 	}
 

@@ -16,6 +16,8 @@
 </head>
 <body>
   <div id="app" aria-label="Expérience 3D Inside Human VR"></div>
+  <!-- Interface HTML de la réalité augmentée (WebXR dom-overlay) : visible seulement pendant la session AR. -->
+  <div id="ar-overlay" class="ar-ui" hidden></div>
 
   <main id="home" aria-labelledby="welcome-title">
     <div class="welcome-shell">
@@ -38,6 +40,7 @@
           <div class="buttons" aria-label="Choisir un mode de découverte">
             <button id="btn-desktop" class="button button-primary" type="button">Mode bureau <span aria-hidden="true">›</span></button>
             <button id="btn-vr" class="button button-secondary" type="button" disabled>Entrer en VR</button>
+            <button id="btn-ar" class="button button-secondary" type="button" hidden>Voir sur ma table</button>
           </div>
           <div class="resume-row"><button id="btn-resume" class="button button-resume" type="button" hidden>Reprendre mon parcours</button></div>
           <p id="status" role="status" aria-live="polite"></p>
@@ -71,6 +74,15 @@
           <details class="dashboard-panel" id="dashboard-panel">
             <summary>Mon tableau de bord <span>Scores, temps et notions</span></summary>
             <div id="dashboard-content" class="dashboard-content" aria-live="polite"></div>
+          </details>
+          <details class="dashboard-panel" id="xr-panel">
+            <summary>Capacités de l'appareil <span>WebXR Device API : 10 fonctionnalités</span></summary>
+            <div class="dashboard-content">
+              <ul id="xr-capabilities" class="xr-capabilities" aria-live="polite"><li>Ouvre ce panneau pour lancer la détection.</li></ul>
+              <p class="xr-capabilities-note">« API présente » : le navigateur connaît la fonctionnalité ; un test de session sur la
+                <a href="./assets/models/sandbox/xr-capabilities.html">page de diagnostic</a> confirme si elle est active.
+                Aucune donnée de caméra, de profondeur, de plans ou de maillage n'est enregistrée ni envoyée.</p>
+            </div>
           </details>
         </section>
       </div>

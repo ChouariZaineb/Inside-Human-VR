@@ -37,6 +37,14 @@ export const EVENTS = Object.freeze({
   LUNGS_TOUR_STEP: 'lungsTourStep',
   /** Fin de la visite (dernier chapitre ou sortie). Données : { reason: 'end'|'quit', gesture } */
   LUNGS_TOUR_ENDED: 'lungsTourEnded',
+  /** Session WebXR ouverte. Données : { mode, enabledFeatures } */
+  XR_SESSION_STARTED: 'xrSessionStarted',
+  /** Session WebXR fermée. Données : { mode } */
+  XR_SESSION_ENDED: 'xrSessionEnded',
+  /** Fonctionnalité WebXR accordée par l'appareil. Données : { feature, mode } */
+  XR_FEATURE_ENABLED: 'xrFeatureEnabled',
+  /** Fonctionnalité WebXR demandée mais refusée ou absente (le repli s'applique). Données : { feature, mode } */
+  XR_FEATURE_UNAVAILABLE: 'xrFeatureUnavailable',
 });
 
 export class EventBus {

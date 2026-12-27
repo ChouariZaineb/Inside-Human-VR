@@ -28,6 +28,9 @@ sous CC BY-SA 4.0 (partage dans les mêmes conditions). Ces deux fichiers ne son
 et les crédits à Z-Anatomy et Alain Sorazu doivent être conservés partout où le projet est partagé.
 Attribution amont pour les vaisseaux : [BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International](https://dbarchive.biosciencedbc.jp/en/bodyparts3d/lic.html).
 
+## Affiche reconnue en réalité augmentée
+`src/assets/markers/affiche.png` : copie de l'affiche du projet (`docs/marketing/affiche.png`), création de l'équipe. Aucune bibliothèque externe ajoutée pour WebXR.
+
 ## Sons
 Narration de la visite des poumons : fichiers générés avec la voix Windows « Microsoft Hortense » (`src/assets/models/tools/narration/generer-narration.ps1`) ; droits de diffusion à vérifier, ou à remplacer par une voix de l'équipe.
 Les effets sonores sont synthétisés par code (Web Audio API, `src/scripts/core/AudioManager.mjs`).

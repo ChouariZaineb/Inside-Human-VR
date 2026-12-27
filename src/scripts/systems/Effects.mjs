@@ -83,8 +83,11 @@ export class Effects {
   _apply(k) {
     const a = this._target;
     this._color.set(a.fog);
-    this.scene.fog.color.lerp(this._color, k);
-    this.scene.fog.density += (a.density - this.scene.fog.density) * k;
+    // Pas de brouillard en réalité augmentée (ARExperience le retire pendant la session).
+    if (this.scene.fog) {
+      this.scene.fog.color.lerp(this._color, k);
+      this.scene.fog.density += (a.density - this.scene.fog.density) * k;
+    }
     this.key.color.lerp(this._color.set(a.key), k); this.key.intensity += (a.keyI - this.key.intensity) * k;
     this.fill.color.lerp(this._color.set(a.fill), k); this.fill.intensity += (a.fillI - this.fill.intensity) * k;
   }
