@@ -29,6 +29,7 @@ import { Effects } from './systems/Effects.mjs';
 import { loadLevelContent } from './levels/BaseLevel.mjs';
 import { XR_FEATURES, apiPresent, detectModes } from './xr/XRCapabilities.mjs';
 import { createLegendPanel } from './ui/legend.mjs';
+import { installAnatomyLighting } from './shaders/organMaterials.mjs';
 import { registerServiceWorker, initNetworkBadge, initInstallButton } from './pwa.mjs';
 import { AudioManager } from './core/AudioManager.mjs';
 import { mountDashboard } from './systems/Dashboard.mjs';
@@ -82,6 +83,9 @@ if ( demo ) {
 try {
 
 	await engine.init();
+
+	// Rendu réaliste des organes : éclairage d'environnement (reflets humides) et mappage tonal neutre.
+	installAnatomyLighting( engine.renderer, engine.scene );
 
 } catch ( error ) {
 

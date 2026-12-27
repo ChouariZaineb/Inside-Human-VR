@@ -10,17 +10,18 @@
  * Manuel : fx.setOrgan('lungs'); fx.success(); fx.error();
  */
 import * as THREE from 'three/webgpu';
+import { mix, screenUV, smoothstep, uniform, vec2 } from 'three/tsl';
 import { eventBus as defaultBus, EVENTS } from './EventBus.mjs';
 import { neuronGlow } from '../shaders/neuronSignal.mjs';
 
 /** Ambiance de chaque organe : fond, brouillard (densité), lumière principale et lueur d'appoint. */
 export const AMBIANCES = {
-  home:  { fog: 0x0a1030, density: 0.020, key: 0xffffff, keyI: 1.6, fill: 0x6a86ff, fillI: 1.0, glow: 0x4a6cff },
-  heart: { fog: 0x2a0710, density: 0.045, key: 0xffd6d0, keyI: 1.8, fill: 0xff4a4a, fillI: 1.4, glow: 0xff3b3b },
-  lungs: { fog: 0x2a1020, density: 0.035, key: 0xfff0f0, keyI: 1.8, fill: 0xff9aa8, fillI: 1.2, glow: 0xff8aa0 },
+  home:  { fog: 0x0a1030, density: 0.020, key: 0xffffff, keyI: 1.6, fill: 0x6a86ff, fillI: 1.0, glow: 0x4a6cff, halo: 0x16264a, edge: 0x040814 },
+  heart: { fog: 0x2a0710, density: 0.045, key: 0xffd6d0, keyI: 1.8, fill: 0xff4a4a, fillI: 1.4, glow: 0xff3b3b, halo: 0x3a0d16, edge: 0x0a0306 },
+  lungs: { fog: 0x2a1020, density: 0.035, key: 0xfff0f0, keyI: 1.8, fill: 0xff9aa8, fillI: 1.2, glow: 0xff8aa0, halo: 0x3a1a2c, edge: 0x0b060c },
   // Visite guidée : brouillard bleu nuit du thème (src/ui/theme.mjs) ; les lumières du thème font l'éclairage.
-  tour:  { fog: 0x050b1a, density: 0.018, key: 0xffffff, keyI: 0.3, fill: 0xffffff, fillI: 0.15, glow: 0x4fc3f7 },
-  brain: { fog: 0x0a0a2e, density: 0.040, key: 0xdde4ff, keyI: 1.5, fill: 0x8a6bff, fillI: 1.6, glow: 0x9a7bff },
+  tour:  { fog: 0x050b1a, density: 0.018, key: 0xffffff, keyI: 0.3, fill: 0xffffff, fillI: 0.15, glow: 0x4fc3f7, halo: 0x18305a, edge: 0x050b1a },
+  brain: { fog: 0x0a0a2e, density: 0.040, key: 0xdde4ff, keyI: 1.5, fill: 0x8a6bff, fillI: 1.6, glow: 0x9a7bff, halo: 0x1e1846, edge: 0x05040f },
 };
 
 export class Effects {
@@ -34,6 +35,11 @@ export class Effects {
     this.flash = new THREE.PointLight(0xffffff, 0, 10, 1.4);
     scene.add(this.key, this.fill, this.flash);
     scene.fog = new THREE.FogExp2(0x0a1030, 0.02);
+    // Fond d'ambiance de chaque organe : dégradé radial (halo derrière l'organe), qui change en douceur.
+    this._halo = uniform(new THREE.Color(0x16264a));
+    this._edge = uniform(new THREE.Color(0x040814));
+    this.backdrop = mix(this._halo, this._edge, smoothstep(0.08, 0.8, screenUV.sub(vec2(0.55, 0.45)).length()));
+    scene.backgroundNode = this.backdrop;
     this._target = AMBIANCES.home;
     this._color = new THREE.Color();
     this._shake = 0; this._pulse = 0; this._pulseColor = new THREE.Color(); this._offs = [];
@@ -82,6 +88,8 @@ export class Effects {
 
   _apply(k) {
     const a = this._target;
+    this._halo.value.lerp(this._color.set(a.halo), k);
+    this._edge.value.lerp(this._color.set(a.edge), k);
     this._color.set(a.fog);
     // Pas de brouillard en réalité augmentée (ARExperience le retire pendant la session).
     if (this.scene.fog) {
