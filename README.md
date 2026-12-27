@@ -17,7 +17,7 @@ Voyage immersif à l'intérieur du corps humain : une application éducative en 
 Prérequis : Node.js 26.13.1 LTS ou plus (version indiquée dans `.nvmrc`, utilisée par la CI), Chrome ou Edge récent.
 
 ```powershell
-npm install        # installe Vite et Three.js
+npm install        # installe Vite et les outils de test
 npm run dev        # serveur de développement : http://localhost:5173
 npm run build      # build de production dans dist/
 npm run preview    # teste le build de production en local
@@ -44,6 +44,13 @@ Avec la version 2.0 de l'extension, l'émulation s'active **site par site** depu
 Le panneau WebXR des outils de développement (F12) ne sert plus qu'aux réglages par défaut
 (appareil, environnement, IPD, champ de vision).
 
+### Diagnostic WebXR
+
+Ajouter `?debugXR=1` pour afficher le panneau facultatif, par exemple `http://localhost:5173/?debugXR=1`.
+Il indique l’état de session, la première image transférée, les vues, les contrôleurs et les interruptions.
+Après une immersion, déplier **Diagnostic WebXR** pour consulter les mesures et exporter le rapport JSON. Voir [la documentation WebXR](docs/WEBXR_DEVICE_API.md#panneau-facultatif-et-export-json)
+et [le protocole de validation sur Meta Quest 3](docs/VALIDATION_QUEST.md).
+
 ### Mode bureau (sans VR)
 
 | Action | Commande |
@@ -62,14 +69,13 @@ accessibles dans la console du navigateur via `window.app` (`app.engine`, `app.t
 ### Tests
 
 ```
-npm test                 # tests unitaires (progression, Melek)
-npm run test:e2e         # 24 tests de bout en bout : WebGPU, VR simulée, missions anatomiques et PWA hors ligne
+npm test                 # tests unitaires
+npm run test:e2e         # WebGPU, VR simulée, missions anatomiques et PWA hors ligne
 npm run test:e2e:report  # rapport HTML du dernier passage
 ```
 
-Détails : [`docs/TESTS.md`](docs/TESTS.md). Ces tests sont aussi lancés **automatiquement par GitHub Actions** (workflow unique
-`ci-cd.yml`) à chaque push et à chaque pull request ; sur `main`, l'application est mise en ligne **seulement si tous les tests
-passent** : voir [`docs/CI_CD.md`](docs/CI_CD.md).
+Le workflow GitHub Actions couvre les pushes sur `main`, `develop` et `feature/**`, ainsi que les pull requests vers `main` ou `develop`.
+Le déploiement est conditionné à un push sur `main` et à la réussite des vérifications du workflow. [Tests et résultats](docs/TESTS.md), [CI/CD](docs/CI_CD.md).
 
 ---
 
@@ -80,18 +86,16 @@ passent** : voir [`docs/CI_CD.md`](docs/CI_CD.md).
 - **WebGPU** : la scène est dessinée par WebGPU (shaders TSL compilés en WGSL), aucun WebGL ni GLSL écrit à la main.
   WebGPU est **obligatoire** : sans WebGPU, l'application affiche un message au lieu de passer en WebGL 2.
 - **WebXR Device API** : `XRManager` ouvre la session lui-même avec `navigator.xr.requestSession('immersive-vr')`
-  (`local-floor` obligatoire), et `XRPresenter` lit à chaque image la pose de la tête (`frame.getViewerPose`),
-  celle de chaque œil (`view.projectionMatrix`, `view.transform`) et celle des manettes (`frame.getPose`).
-- **Les deux yeux en une passe WebGPU** grâce à une `ArrayCamera` (une sous-caméra et un viewport par œil).
-- **Sortie vers le casque** : WebXR n'accepte aujourd'hui que des couches WebGL (`XRWebGLLayer`) ; la couche
-  WebGPU (`XRGPUBinding`) est encore expérimentale dans Chrome et absente d'Immersive Web Emulator.
-  L'image WebGPU est donc seulement **copiée** dans la couche (`texImage2D` + `blitFramebuffer`) : WebGL ne dessine rien.
+  et demande `local-floor`. `XRPresenter` lit les poses de la tête et des vues avec `frame.getViewerPose`.
+  `XRManager` lit celles des manettes avec `frame.getPose`.
+- **Rendu stéréoscopique** par une `ArrayCamera` avec une sous-caméra, une projection et un viewport pour chaque vue active valide.
+- **Présentation XR** par copie de l’image WebGPU dans `XRWebGLLayer` avec `texImage2D` et `blitFramebuffer`.
+  L’architecture du pont et la comparaison avec `XRGPUBinding` figurent dans [WEBXR_DEVICE_API.md](docs/WEBXR_DEVICE_API.md).
 - **Interactions** : sélection (gâchette / clic gauche) et **saisie** d'objets (bouton grip / clic droit maintenu).
 - **PWA** : `src/manifest.webmanifest`, Service Worker `src/sw.mjs` (fonctionne hors ligne), icônes, enregistrement dans `src/scripts/pwa.mjs`
   (voir `docs/MOTEUR_VR.md`, section 14, et `docs/ARCHITECTURE.md`, section 8).
 
-Pour l'équipe : importez toujours `import * as THREE from 'three/webgpu';`. Les addons de Three.js importent `'three'` :
-`vite.config.mjs` redirige `'three'` vers `'three/webgpu'`.
+Dans le code, importer `three/webgpu`. Vite et la carte d’importation HTML chargent la version `0.187.0` de Three.js depuis jsDelivr.
 
 ---
 
@@ -106,6 +110,8 @@ Inside-Human-VR/
 │   ├── MOTEUR_VR.md              Explication du moteur et de la VR         → Zaineb
 │   ├── PIPELINE_XR.md            Formalisation mathématique du moteur      → Zaineb
 │   ├── TESTS.md                  Stratégie de tests (unitaires, bout en bout) → Zaineb
+│   ├── WEBXR_DEVICE_API.md       Session, stéréoscopie, pont graphique et diagnostic
+│   ├── VALIDATION_QUEST.md       Protocole de validation sur Meta Quest 3
 │   ├── CI_CD.md                  Intégration et déploiement continus        → Zaineb
 │   ├── GUIDE_GIT.md              Méthode de travail Git de l'équipe        → Zaineb
 │   ├── VISUELS.md                Shaders, particules, modèles procéduraux  → Yessmine
@@ -130,7 +136,8 @@ Inside-Human-VR/
 │   │   └── audio/                Sons (CC0)                                → Yessmine
 │   │       └── narration/        Narration de la visite des poumons (lungs-01.mp3 … lungs-09.mp3) → Yessmine
 │   ├── styles/
-│   │   └── styles.css            Styles de la page d'accueil               → Zaineb, puis Melek
+│   │   ├── styles.css            Styles de la page d'accueil               → Zaineb, puis Melek
+│   │   └── xr-diagnostics.css    Styles du diagnostic XR facultatif
 │   └── scripts/                  Tout le JavaScript de l'application (.mjs)
 │       ├── main.mjs              Assemble le moteur, les systèmes et la scène → Zaineb
 │       ├── pwa.mjs               Enregistrement du Service Worker (PWA)    → Zaineb
@@ -138,7 +145,8 @@ Inside-Human-VR/
 │       │   ├── Engine.mjs          API centrale (scene, camera, player, onUpdate, isVR)
 │       │   ├── Renderer.mjs        WebGPURenderer, scène, caméra, lumières, rendu stéréo
 │       │   ├── XRManager.mjs       Session immersive-vr (API WebXR Device), manettes, rayons
-│       │   ├── XRPresenter.mjs     Rendu WebGPU des deux yeux et copie vers le casque
+│       │   ├── XRPresenter.mjs     Rendu WebGPU des vues XR et copie vers le framebuffer XR
+│       │   ├── XRDiagnostics.mjs   Panneau de diagnostic et export JSON sur demande
 │       │   ├── DesktopControls.mjs Mode bureau (PointerLockControls, réticule)
 │       │   ├── LevelManager.mjs    Chargement des niveaux et passage de l'un à l'autre
 │       │   ├── AudioManager.mjs    Sons (Web Audio)                        → Yessmine

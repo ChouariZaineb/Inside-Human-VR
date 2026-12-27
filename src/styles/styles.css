@@ -20,6 +20,9 @@ html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background:
     rgba(4, 11, 25, .92);
 }
 #home[hidden] { display: none; }
+#xr-actions { position: fixed; right: 16px; bottom: 16px; z-index: 20; max-width: 24rem; text-align: right; }
+#xr-status { margin: 8px 0 0; padding: 8px 12px; border-radius: 8px; background: #08182f; font-size: .83rem; }
+#xr-status:empty { display: none; }
 
 .welcome-shell { max-width: 1160px; margin: 0 auto; min-height: 100%; padding: 26px clamp(20px, 4vw, 48px) 22px; display: flex; flex-direction: column; }
 .welcome-top { display: flex; align-items: center; gap: 12px; }
@@ -42,6 +45,7 @@ html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background:
 .button-primary span { margin-left: 15px; font-size: 1.3rem; }
 .button-secondary { background: rgba(20, 47, 69, .7); border: 1px solid #4f819a; color: #effbff; }
 .button-secondary:hover:not(:disabled) { background: rgba(43, 95, 117, .8); }
+#btn-demo-xr { display: inline-flex; align-items: center; text-decoration: none; }
 .button:disabled { cursor: not-allowed; opacity: .55; }
 .resume-row { margin-top: 14px; }
 .button-resume { padding-inline: 16px; min-height: 43px; border: 1px solid #5ac7bd; background: rgba(32, 103, 95, .27); color: #baf6ee; font-size: .85rem; }

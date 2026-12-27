@@ -114,3 +114,41 @@ test.describe( 'Réalité virtuelle (casque Meta Quest 3 simulé)', () => {
 	} );
 
 } );
+
+test( 'trois entrées et sorties VR rétablissent le menu et le rendu bureau', async ( { page } ) => {
+
+	await installQuest3( page );
+	await openApp( page );
+	const vrButton = page.locator( '#btn-vr' );
+	const home = page.locator( '#home' );
+	await page.evaluate( () => {
+
+		const { engine } = window.app;
+		window.__desktopFramesAfterXR = 0;
+		engine.onUpdate( () => {
+
+			if ( ! engine.isVR() ) window.__desktopFramesAfterXR ++;
+
+		} );
+
+	} );
+
+	for ( let cycle = 0; cycle < 3; cycle ++ ) {
+
+		await enterVR( page );
+		await expect( home ).toBeHidden();
+		const desktopFrames = await page.evaluate( () => window.__desktopFramesAfterXR );
+		await page.evaluate( ( nativeEnd ) => {
+
+			const { xr } = window.app;
+			return nativeEnd ? xr.presenter.session.end() : xr.exit();
+
+		}, cycle === 1 );
+		await expect( home ).toBeVisible();
+		await expect( vrButton ).toBeEnabled();
+		await expect( vrButton ).toHaveText( 'Entrer en VR' );
+		await expect.poll( () => page.evaluate( () => window.__desktopFramesAfterXR ) ).toBeGreaterThan( desktopFrames );
+
+	}
+
+} );

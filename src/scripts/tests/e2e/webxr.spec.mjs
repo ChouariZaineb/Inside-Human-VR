@@ -80,19 +80,19 @@ test( 'AR (émulateur) : réticule, pose ancrée, plans, maillage, profondeur, m
 
 } );
 
-test( 'VR (émulateur) : mains affichées, le pincement sélectionne', async ( { page } ) => {
+test( 'VR (émulateur) : les deux mains sont suivies (sélection par pincement : xr-hand-tracking.spec)', async ( { page } ) => {
 
 	const errors = watchErrors( page );
 	await installQuest3( page );
 	await openApp( page );
 	await page.evaluate( () => { window.__xrDevice.primaryInputMode = 'hand'; } );
 	await page.locator( '#btn-vr' ).click();
-	await page.waitForFunction( () => window.app.engine.isVR() && window.app.engine.player.getObjectByName( 'main-1' )?.count === 25, null, { timeout: 20_000 } );
-	await page.evaluate( () => { window.__selects = 0; window.app.xr.addEventListener( 'select', () => window.__selects ++ ); window.__xrDevice.hands.right.updatePinchValue( 1 ); } );
-	await page.waitForFunction( () => window.__selects > 0, null, { timeout: 8_000 } );
+	// Suivi des mains de Melek (core/XRHandTracking.mjs) : les deux mains doivent être suivies.
+	await page.waitForFunction( () => window.app.engine.isVR() && window.app.xr.handTracking.getDiagnostics().filter( ( hand ) => hand.tracked ).length === 2, null, { timeout: 20_000 } );
+	expect( await page.evaluate( () => window.app.xr.enabledFeatures ) ).toContain( 'hand-tracking' );
 	await capture( page, 'vr-mains' );
 	await page.evaluate( () => window.app.xr.exit() );
-	await page.waitForFunction( () => ! window.app.engine.player.getObjectByName( 'main-0' ) );
+	await page.waitForFunction( () => ! window.app.engine.isVR() );
 	expect( errors ).toEqual( [] );
 
 } );

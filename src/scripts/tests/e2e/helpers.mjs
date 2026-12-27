@@ -23,7 +23,7 @@ const IWER = fs.readFileSync( fileURLToPath( new URL( '../../../../node_modules/
 export async function installQuest3( page ) {
 
 	await page.addInitScript( `${IWER};
-		window.__xrDevice = new IWER.XRDevice( IWER.metaQuest3 );
+		window.__xrDevice = new IWER.XRDevice( IWER.metaQuest3, { stereoEnabled: true } );
 		window.__xrDevice.installRuntime( { forceInstall: true } );` );
 
 }
@@ -69,15 +69,19 @@ export async function selectAtReticle( page, expression ) {
 }
 
 /**
- * Clique sur « Entrer en VR » et attend que la session WebXR soit active.
+ * Clique sur « Entrer en VR » et attend une première image soumise à la couche XR.
  * @param {import('@playwright/test').Page} page
  */
 export async function enterVR( page ) {
 
 	await page.waitForFunction( () => ! document.getElementById( 'btn-vr' ).disabled );
 	await page.click( '#btn-vr' );
-	await page.waitForFunction( () => window.app.engine.isVR() && window.app.xr.controllers.every( ( c ) => c.userData.connected ) );
-	await page.waitForTimeout( 500 );
+	await page.waitForFunction( () => {
+
+		const { engine, xr } = window.app;
+		return engine.isVR() && xr.presenter.hasSubmittedFrame && xr.controllers.every( ( c ) => c.userData.connected );
+
+	} );
 
 }
 
@@ -110,10 +114,11 @@ export async function aim( page, hand, target ) {
 	await page.evaluate( ( [ hand, target ] ) => {
 
 		const controller = window.__xrDevice.controllers[ hand ];
-		const V = window.app.engine.camera.position.constructor;
-		const Q = window.app.engine.camera.quaternion.constructor;
+		const { camera, player } = window.app.engine;
+		const V = camera.position.constructor;
+		const Q = camera.quaternion.constructor;
 		const from = new V( controller.position.x, controller.position.y, controller.position.z );
-		const direction = new V( ...target ).sub( from ).normalize();
+		const direction = player.worldToLocal( new V( ...target ) ).sub( from ).normalize();
 		const q = new Q().setFromUnitVectors( new V( 0, 0, - 1 ), direction );
 		controller.quaternion.set( q.x, q.y, q.z, q.w );
 
@@ -150,7 +155,7 @@ export async function setButton( page, hand, button, value ) {
 }
 
 /**
- * Déplace une manette (translation) d'un vecteur [dx, dy, dz].
+ * Déplace une manette (translation) d'un vecteur monde [dx, dy, dz].
  * @param {import('@playwright/test').Page} page
  * @param {'left'|'right'} hand
  * @param {number[]} delta
@@ -160,7 +165,11 @@ export async function moveController( page, hand, delta ) {
 	await page.evaluate( ( [ hand, d ] ) => {
 
 		const c = window.__xrDevice.controllers[ hand ];
-		c.position.set( c.position.x + d[ 0 ], c.position.y + d[ 1 ], c.position.z + d[ 2 ] );
+		const { player } = window.app.engine;
+		const Vector = player.position.constructor;
+		const world = player.localToWorld( new Vector( c.position.x, c.position.y, c.position.z ) );
+		const local = player.worldToLocal( world.add( new Vector( ...d ) ) );
+		c.position.set( local.x, local.y, local.z );
 
 	}, [ hand, delta ] );
 	await waitFrames( page );

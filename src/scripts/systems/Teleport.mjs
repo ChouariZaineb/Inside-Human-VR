@@ -55,7 +55,7 @@ export class Teleport {
 		this._fade = this._createFadeSphere();
 		engine.camera.add( this._fade );
 
-		/** @private État du fondu : null ou { target, time, moved }. */
+		/** @private État du fondu : null ou { target, time, phase }. */
 		this._jump = null;
 
 		this._onKeyDown = this._onKeyDown.bind( this );
@@ -113,6 +113,7 @@ export class Teleport {
 	/** Retire tous les points de téléportation. */
 	clear() {
 
+		this.cancelJump();
 		for ( const { disk } of this._markers ) {
 
 			this.interaction.removeSelectable( disk );
@@ -135,13 +136,30 @@ export class Teleport {
 
 		if ( instant ) {
 
+			this.cancelJump();
 			this._move( point );
 			return;
 
 		}
 
 		if ( this._jump ) return; // un saut est déjà en cours
-		this._jump = { target: point, time: 0, moved: false };
+		this._jump = { target: point, time: 0, phase: 'fade-out' };
+
+	}
+
+	/** Annule le saut en cours et rend la scène visible. */
+	cancelJump() {
+
+		this._jump = null;
+		this._fade.material.opacity = 0;
+		this._fade.visible = false;
+
+	}
+
+	/** Autorise le déplacement dès qu'une image XR noire a été soumise. */
+	confirmFrameSubmitted() {
+
+		if ( this._jump?.phase === 'awaiting-black' ) this._jump.phase = 'move';
 
 	}
 
@@ -176,6 +194,7 @@ export class Teleport {
 		const head = camera.getWorldPosition( new THREE.Vector3() );
 		player.position.x += point.position.x - head.x;
 		player.position.z += point.position.z - head.z;
+		player.updateMatrixWorld( true );
 
 	}
 
@@ -192,29 +211,32 @@ export class Teleport {
 
 		}
 
-		if ( ! this._jump ) return;
-
-		// Fondu : noir en FADE_TIME, saut, puis retour en FADE_TIME.
 		const jump = this._jump;
-		jump.time += delta;
+		if ( ! jump || jump.phase === 'awaiting-black' ) return;
 
-		if ( ! jump.moved && jump.time >= FADE_TIME ) {
+		if ( jump.phase === 'fade-out' ) {
+
+			jump.time = Math.min( jump.time + delta, FADE_TIME );
+			this._fade.material.opacity = jump.time / FADE_TIME;
+			this._fade.visible = jump.time > 0;
+			// Le bureau dessine après cette mise à jour. La VR attend la confirmation du blit.
+			if ( jump.time === FADE_TIME ) jump.phase = this.engine.isVR() ? 'awaiting-black' : 'move';
+			return;
+
+		}
+
+		if ( jump.phase === 'move' ) {
 
 			this._move( jump.target );
-			jump.moved = true;
+			jump.phase = 'fade-in';
+			jump.time = 0;
+			return;
 
 		}
 
-		const t = jump.time / FADE_TIME;
-		this._fade.material.opacity = t < 1 ? t : Math.max( 0, 2 - t );
-		this._fade.visible = this._fade.material.opacity > 0;
-
-		if ( jump.time >= FADE_TIME * 2 ) {
-
-			this._fade.visible = false;
-			this._jump = null;
-
-		}
+		jump.time += delta;
+		if ( jump.time >= FADE_TIME ) this.cancelJump();
+		else this._fade.material.opacity = 1 - jump.time / FADE_TIME;
 
 	}
 

@@ -2,65 +2,79 @@
 
 **Auteur** : Chouari Zaineb · **Date** : 12 novembre 2026 · **Rôle** : qualité, tests d'intégration de bout en bout
 
-Le projet a deux niveaux de tests :
+Le projet utilise deux suites automatisées.
 
 | Niveau | Outil | Commande | Ce qui est testé |
 |---|---|---|---|
-| Tests unitaires | `node --test` (intégré à Node.js) | `npm test` | La logique de progression : score, déblocage des niveaux, reprise du parcours (`src/scripts/tests/progression.test.mjs`, Melek) |
-| **Tests de bout en bout** | **Playwright** + **iwer** | `npm run test:e2e` | L'application complète dans un vrai Chrome : WebGPU, VR simulée, interactions, mission complète, PWA hors ligne (`src/scripts/tests/e2e/`, Zaineb) |
+| Tests unitaires | `node --test` | `npm test` | Progression, tableau de bord, visite, ressources, cycle de vie XR, contrôleurs, interactions, téléportation et diagnostics. |
+| Tests de bout en bout | Playwright et IWER | `npm run test:e2e` | Navigateur Chromium ou Chrome avec WebGPU, VR simulée, trois systèmes anatomiques, progression, diagnostics et PWA hors ligne. |
 
 ---
 
 ## 1. Principe des tests de bout en bout
 
-1. Playwright démarre **deux serveurs** : le serveur de développement (port 5173) et la version de production (`npm run build`, puis port 4173).
-2. Il ouvre un **vrai navigateur Chrome** (fenêtre visible : on voit le test jouer).
-3. Avant le chargement de la page, il installe **un casque Meta Quest 3 simulé** avec **iwer** (*Immersive Web Emulation Runtime*, de Meta) : c'est le moteur de l'extension Immersive Web Emulator. Il fournit une implémentation complète de l'**API WebXR Device** : sessions, poses de la tête, manettes, boutons, joysticks.
-4. Le test **pilote les manettes** comme un utilisateur : il oriente le rayon vers un objet, appuie sur la gâchette ou le grip, bouge le joystick, déplace la main.
-5. Il **vérifie l'état de l'application** : niveau chargé, objet tenu, score, couleur du sang, vibrations demandées, etc.
+La configuration standard démarre Vite en développement sur le port 5173 et sert le build de production sur le port 4173
+pour les tests PWA. La CI teste aussi les parcours fonctionnels sur un build dédié au port 4174. Playwright utilise Chrome
+sous Windows et macOS, et Chromium avec SwiftShader sous Linux. Sans `HEADLESS=1`, le navigateur s'ouvre dans une fenêtre.
+[playwright.config.mjs](../playwright.config.mjs), [workflow](../.github/workflows/ci-cd.yml).
 
-## 2. Les 13 scénarios
+Les scénarios immersifs injectent IWER avant le chargement et pilotent les poses et boutons d’un Quest 3 simulé. Le test de
+stéréoscopie active explicitement les deux yeux. Il contrôle les projections asymétriques, la conversion des viewports,
+les changements de nombre de vues et la couleur des pixels après copie. La validation physique est décrite séparément.
+[stereo.spec.mjs](../src/scripts/tests/e2e/stereo.spec.mjs), [VALIDATION_QUEST.md](VALIDATION_QUEST.md).
 
-| Fichier | Scénario | Exigence du cahier des charges |
+## 2. Couverture des scénarios
+
+| Domaine | Suites principales | Contrôles |
 |---|---|---|
-| `demarrage.spec.mjs` | Le rendu utilise le backend **WebGPU** de Three.js r187 | ENF-03 |
-| `demarrage.spec.mjs` | La scène de départ affiche le **corps humain** | EF-01, EF-03 |
-| `demarrage.spec.mjs` | La page déclare le **manifeste** et enregistre le **Service Worker** | ENF-04 |
-| `cdn.spec.mjs` | **Three.js r187 est chargé depuis le CDN** jsDelivr (`three.webgpu.js`), jamais depuis `node_modules` | ENF-03 |
-| `vr.spec.mjs` | La session **`immersive-vr`** est rendue en **WebGPU**, avec les deux manettes suivies | EF-02 |
-| `vr.spec.mjs` | La **gâchette** sur le cœur ouvre le niveau du cœur, et la manette **vibre** | EF-05 |
-| `vr.spec.mjs` | Le **grip** saisit le cœur, le **joystick** le fait tourner, il revient à sa place une fois lâché | Interactivité |
-| `vr.spec.mjs` | Le joystick fait **tourner l'utilisateur de 30°** (*snap turn*) | ENF-06 (confort) |
-| `poumons.spec.mjs` | Déposer les **6 molécules** au bon endroit termine la mission avec **100 points** et un sang **rouge** | EF-07, EF-09 |
-| `poumons.spec.mjs` | Une molécule lâchée **hors des zones** retourne à sa place sans changer le score | EF-07 |
-| `biologie.spec.mjs` | Les **globules rouges**, les **plaquettes** et les molécules d'**O₂** et de **CO₂** des poumons sont issus des **modèles Blender** (`.glb`), avec la bonne composition atomique | EF-03, EF-07 |
-| `pwa.spec.mjs` | Le manifeste décrit une application **installable** (nom, `standalone`, icônes 192 et 512 accessibles) | ENF-04 |
-| `pwa.spec.mjs` | Après une première visite, l'application **démarre hors ligne**, et le badge affiche « Hors ligne · mode cache » | ENF-04 |
+| WebGPU, scène d’accueil, Three.js r187 | `demarrage.spec.mjs`, `cdn.spec.mjs` | Backend, corps humain et chargement des modules depuis jsDelivr. |
+| Cycle de vie XR | `xr-lifecycle.test.mjs`, `vr.spec.mjs` | Démarrages concurrents, erreurs, fin pendant initialisation, trois allers-retours bureau/VR. |
+| Stéréoscopie | `stereo.spec.mjs` | Première image et suivantes, deux viewports non vides et décalés verticalement, projections converties, vues dynamiques, repères distincts et déplacement du joueur. |
+| Entrées, navigation et interruptions XR | `xr-input.test.mjs`, `xr-interaction.test.mjs`, `teleport.test.mjs`, `vr.spec.mjs`, `xr-exit.spec.mjs`, `xr-interruptions.spec.mjs` | Déduplication, perte de suivi, sélection sur pose d’événement, saisie exclusive, annulations, reprise, sorties et conservation de la progression après une interruption. |
+| Anatomie et progression | `coeur.spec.mjs`, `respiration.spec.mjs`, `poumons.spec.mjs`, `nerveux.spec.mjs`, `biologie.spec.mjs`, `parcours.spec.mjs` | Modèles, interactions des trois systèmes, scores, déblocages, reprise après rechargement et libération des ressources. |
+| PWA | `demarrage.spec.mjs`, `pwa.spec.mjs` | Manifeste, icônes, Service Worker et redémarrage après passage hors ligne. |
+| Diagnostic | `xr-diagnostics.test.mjs`, `xr-diagnostics.spec.mjs` | Activation explicite, indisponibilité de WebXR, identification d’IWER, télémétrie des deux yeux et des contrôleurs, historique, export JSON et filtrage des données. |
 
 ## 3. Lancer les tests
 
-Une seule fois, après avoir récupéré le projet :
-
-```
-npm install
-```
-
-Puis :
-
-```
-npm run test:e2e           # lance les 13 scénarios (environ 3 minutes)
-npm run test:e2e:report    # ouvre le rapport HTML du dernier passage
-npx playwright test vr     # lance seulement les tests d'un fichier (ici vr.spec.mjs)
+```powershell
+npm ci
+npm test
+npm run test:e2e
+npm run test:e2e:report
+npm exec -- playwright test stereo.spec.mjs
 ```
 
-- Sous **Windows** et **macOS**, Playwright utilise le **Chrome installé** sur la machine (`channel: 'chrome'`) : rien à télécharger, et WebGPU utilise la vraie carte graphique.
-- Sous **Linux** (machine d'intégration continue), WebGPU passe par SwiftShader (rendu logiciel) : `HEADLESS=1 npm run test:e2e`.
-- Si le dossier `certificates/` contient un certificat mkcert, les tests passent automatiquement en HTTPS.
-- Les pages d'essai des visuels (`src/assets/models/sandbox/`) ne sont pas couvertes par les tests automatiques : on les vérifie
-  à la main avec `npm run dev`, à l'adresse `/assets/models/sandbox/<page>.html` (par exemple `organs.html`, `lungs-tour.html`).
-- En cas d'échec, Playwright garde une **capture d'écran** et une **trace** (`npx playwright show-trace …`) de chaque test raté.
+Le mode `INSIDE_HUMAN_LOCAL=1` utilise le serveur de développement Node du projet sur `http://127.0.0.1:5180`.
+Les mêmes scénarios s’y exécutent, y compris la PWA, avec le Service Worker et les fichiers servis par ce mode.
+Le build et son aperçu Vite se vérifient avec `npm run build` et la configuration standard. Pour lancer les tests
+locaux sous PowerShell sans ouvrir de fenêtre de navigateur :
 
-## 4. Un bug trouvé par les tests
+```powershell
+$env:INSIDE_HUMAN_LOCAL = '1'
+$env:HEADLESS = '1'
+npm run test:e2e
+```
+
+Playwright garde un rapport HTML, des captures et des traces des tests en échec dans les dossiers locaux
+`playwright-report/` et `test-results/`. Pour vérifier les pages d’essai des visuels, les ouvrir depuis `npm run dev`
+à l’adresse `/assets/models/sandbox/<page>.html`.
+
+## 4. Résultats de la phase 4
+
+| Vérification | Résultat local |
+|---|---|
+| Tests unitaires, Node.js 26.13.1 | **43/43 tests réussis**, dont 4 nouveaux tests de diagnostic. |
+| Playwright ciblé sur les diagnostics | **2/2 scénarios réussis** en 11,8 s. |
+| Suite Playwright complète | **30/30 scénarios réussis** en 2,2 min avec Chrome en mode sans fenêtre, le serveur `INSIDE_HUMAN_LOCAL=1` et IWER pour les scénarios immersifs. |
+| Build de production Vite | La stratégie Windows de contrôle des applications bloque le chargement de la liaison native de Rolldown. |
+
+Le premier passage Playwright a réussi 29 scénarios sur 30. Le canvas en plein écran IWER interceptait le clic sur le panneau HTML.
+Le scénario vérifie désormais l’instantané du gestionnaire pendant l’immersion, puis le panneau et le rapport JSON après la sortie.
+Les résultats Playwright valident le rendu simulé. Les essais physiques et la cadence du compositeur restent à vérifier sur
+casque. [Protocole Meta Quest 3](VALIDATION_QUEST.md).
+
+## 5. Un bug trouvé par les tests
 
 Au premier passage, le scénario « 6 molécules » a échoué : 2 des 3 places d'arrivée du CO₂ dans l'alvéole étaient à
 1,28 m de son centre, alors que la zone de dépôt de l'alvéole s'arrête à 1,25 m (`LungsLevel._zoneAt`). Une molécule

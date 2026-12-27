@@ -370,8 +370,10 @@ export class LungsLevel extends BaseLevel {
 
 				// Saisie : LevelManager transmet ces fonctions à Interaction.
 				group.userData.grab = {
+					canGrab: () => ! molecule.done && ! molecule.arriving,
 					onGrab: () => this._onMoleculeGrabbed( molecule ),
-					onRelease: ( { position } ) => this._onMoleculeDropped( molecule, position )
+					onRelease: ( { position } ) => this._onMoleculeDropped( molecule, position ),
+					onCancel: ( { reason } ) => this._onMoleculeGrabCancelled( molecule, reason )
 				};
 
 			}
@@ -450,7 +452,7 @@ export class LungsLevel extends BaseLevel {
 		}
 		this.gameState.setPhase( PHASE.MISSION );
 		this._setButton( null );
-		this._showProgress( this.content.mission.titre, `${this.content.mission.consigne}\nSaisis une molécule (grip ou clic droit) et lâche-la au bon endroit.`, 'info' );
+		this._showProgress( this.content.mission.titre, `${this.content.mission.consigne}\nSaisis une molécule (pincement, grip ou clic droit) et lâche-la au bon endroit.`, 'info' );
 
 	}
 
@@ -509,7 +511,7 @@ export class LungsLevel extends BaseLevel {
 
 		}
 
-		if ( molecule.done || molecule.arriving ) return;
+		if ( molecule.done || molecule.arriving || molecule.grabbed ) return;
 
 		this.held = molecule;
 		this._flashObject( molecule.group, 'held' );
@@ -525,7 +527,7 @@ export class LungsLevel extends BaseLevel {
 	_onElement( id ) {
 
 		// Une molécule est prise : l'élément visé est sa destination.
-		if ( this.held && ( id === 'alveolus' || id === 'capillary' ) ) return this._tryTransfer( this.held, id );
+		if ( this.held && ! this.held.grabbed && ( id === 'alveolus' || id === 'capillary' ) ) return this._tryTransfer( this.held, id );
 
 		const element = this.content.elements.find( ( e ) => e.id === id );
 		if ( ! element ) return;
@@ -591,6 +593,20 @@ export class LungsLevel extends BaseLevel {
 			this.held = molecule;
 			this._flashObject( molecule.group, 'held' );
 			this._showProgress( `${molecule.kind.symbole} en main`, 'Porte-la et lâche-la dans l\'alvéole (l\'air) ou dans le capillaire (le sang).', 'info' );
+
+		}
+
+	}
+
+	/** Le système d'interaction a déjà restauré la pose de la molécule. */
+	_onMoleculeGrabCancelled( molecule, reason ) {
+
+		molecule.grabbed = false;
+		if ( this.held !== molecule ) return;
+		this.held = null;
+		if ( reason !== 'selectable-removed' && this.gameState.phase === PHASE.MISSION ) {
+
+			this._showProgress( 'Saisie annulée', 'Reprends une molécule pour poursuivre.', 'info' );
 
 		}
 
