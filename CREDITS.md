@@ -33,6 +33,7 @@ Attribution amont pour les vaisseaux : [BodyParts3D, © The Database Center for 
 
 ## Sons
 Narration de la visite des poumons : fichiers générés avec la voix Windows « Microsoft Hortense » (`src/assets/models/tools/narration/generer-narration.ps1`) ; droits de diffusion à vérifier, ou à remplacer par une voix de l'équipe.
+Voix off de la vidéo de démonstration : même voix Windows (`src/assets/models/tools/video/generer-video.mjs`), mêmes réserves ; pas de musique.
 Les effets sonores sont synthétisés par code (Web Audio API, `src/scripts/core/AudioManager.mjs`).
 La voix des explications est la synthèse vocale du navigateur (Web Speech API, `src/scripts/core/Voice.mjs`).
 

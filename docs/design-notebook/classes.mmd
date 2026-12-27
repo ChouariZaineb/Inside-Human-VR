@@ -1,5 +1,9 @@
 classDiagram
-  class Engine { +scene +camera +onUpdate(cb) }
+  direction LR
+  class Engine { +scene +camera +renderer +init() +onUpdate(cb) }
+  class XRManager { +mode +session +enabledFeatures +enter(mode, init) +exit() +pulse() }
+  class XRPresenter { +viewCount +layers +start(session, alpha) +stop() +getDiagnostics() }
+  class XRHandTracking { +setSources() +update(frame) +getPointers() +getDiagnostics() }
   class LevelManager { +start(id) +unlock(id) }
   class BaseLevel { +id +onEnter() +onUpdate(dt) +onExit() }
   class HeartLevel
@@ -12,26 +16,53 @@ classDiagram
   class AudioManager { +attach(engine) +setOrgan(id) +playSuccess() +playError() +toggleMute() }
   class Voice { +speak(text) +readLevel(content) +toggle() }
   class Effects { +setOrgan(id) +success() +error() +update(dt) }
-  class LungsModel { +createLungs() }
-  class BrainModel { +createBrain() +createNeuronNetwork(points) }
-  class SignalChain { +fire(cb) +update(dt) +reset() }
+  class RealBody { createRealBody(parts) }
+  class OrganMaterials { +upgradeOrgan(root, kind) +installAnatomyLighting() }
+  class CardiacCircuit { createCardiacCircuit() }
+  class RespiratoryAtlas { createRespiratoryAtlas() }
+  class NervousAtlas { createNervousAtlas() }
   class BloodParticles { +update(dt) }
-  class Shaders { <<TSL>> breathing / neuronSignal / bloodFlow / tissuePulse }
+  class SignalChain { +fire(cb) +update(dt) +reset() }
+  class LungsTour { +start() +goTo(i) +next() +update(dt) }
+  class ARExperience { +prepare() +enter() }
+  class XRCapabilities { detectModes() probeSession() sessionInit() }
+  class ARFeatures { HitTest / Anchors / PlaneDetection / MeshDetection / DepthSensing / LightEstimation / DomOverlay / ImageTracking / QuadLayers }
+  class Shaders { breathing / bloodFlow / tissuePulse / neuronSignal / lungTissue }
+  <<glb>> RealBody
+  <<module>> OrganMaterials
+  <<module>> XRCapabilities
+  <<WebXR>> ARFeatures
+  <<TSL>> Shaders
+
+  Engine --> XRManager
+  XRManager --> XRPresenter
+  XRManager --> XRHandTracking
+  XRManager ..> EventBus : XR_SESSION_*
+  Engine --> LevelManager
+  LevelManager o-- BaseLevel
+  LevelManager --> EventBus
   BaseLevel <|-- HeartLevel
   BaseLevel <|-- LungsLevel
   BaseLevel <|-- BrainLevel
-  LevelManager o-- BaseLevel
-  LevelManager --> EventBus
-  Engine --> LevelManager
   BaseLevel --> GameState
   BaseLevel --> UIPanel
   GameState --> Storage
+  HeartLevel --> RealBody
+  HeartLevel --> CardiacCircuit
+  LungsLevel --> RealBody
+  LungsLevel --> RespiratoryAtlas
+  LungsLevel --> BloodParticles
+  BrainLevel --> NervousAtlas
+  NervousAtlas --> SignalChain
+  CardiacCircuit --> BloodParticles
+  RealBody --> OrganMaterials
+  RealBody --> Shaders
+  NervousAtlas --> Shaders
+  LungsTour --> RealBody
+  ARExperience --> RealBody
+  ARExperience --> ARFeatures
+  ARExperience --> XRCapabilities
+  ARExperience --> XRManager
   AudioManager ..> EventBus : écoute
   Voice ..> EventBus : écoute
   Effects ..> EventBus : écoute
-  LungsLevel --> LungsModel
-  BrainLevel --> BrainModel
-  LungsModel --> BloodParticles
-  LungsModel --> Shaders
-  BrainModel --> SignalChain
-  BrainModel --> Shaders
