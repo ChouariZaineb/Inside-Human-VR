@@ -34,7 +34,7 @@ export class Matrix4 extends SceneMatrix {
 
 }
 
-class Quaternion {
+export class Quaternion {
 
 	elements = [ 0, 0, 0, 1 ];
 

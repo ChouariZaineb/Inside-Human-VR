@@ -61,7 +61,8 @@ test( 'AR (émulateur) : réticule, pose ancrée, plans, maillage, profondeur, m
 	expect( state.frames ).toBeGreaterThan( 0 );
 
 	await page.evaluate( () => { window.__ar.action( 'molecules' ); window.__ar.action( 'scan' ); } );
-	await page.waitForFunction( () => window.__ar.molecules.bounces > 0, null, { timeout: 15_000 } );
+	// Le delta est borné à 0,1 s par image : à 3 images/s (CI sans carte graphique), la chute dure environ 50 s.
+	await page.waitForFunction( () => window.__ar.molecules.bounces > 0, null, { timeout: 90_000 } );
 	await capture( page, 'ar-corps-sur-table' );
 	await page.evaluate( () => { window.__roomDepth = { near: 0.2, share: 0.5 }; } );
 	await page.waitForTimeout( 800 );

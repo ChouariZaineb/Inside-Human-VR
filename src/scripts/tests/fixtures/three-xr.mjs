@@ -82,8 +82,20 @@ export class Matrix4 {
 
 }
 
+/** Masque de visibilité, comme THREE.Layers : un bit par couche, la couche 0 est active au départ. */
+export class Layers {
+
+	mask = 1;
+	set( channel ) { this.mask = ( 1 << channel ) >>> 0; }
+	enable( channel ) { this.mask |= 1 << channel; }
+	disable( channel ) { this.mask &= ~ ( 1 << channel ); }
+	test( layers ) { return ( this.mask & layers.mask ) !== 0; }
+
+}
+
 export class Group extends EventDispatcher {
 
+	layers = new Layers();
 	children = [];
 	parent = null;
 	position = new Vector3();
