@@ -64,13 +64,15 @@ export default defineConfig( {
 		trace: 'retain-on-failure'
 	},
 
+	// --bypass-lock : Vite 8.4 refuse par défaut deux serveurs « preview » pour un même projet, or les tests
+	// en lancent deux (build de test sur 4174, build publié sur 4173).
 	webServer: localDev ? {
 		command: 'node src/assets/models/tools/dev-local.mjs',
 		url: DEV_URL,
 		reuseExistingServer: ! process.env.CI,
 	} : [
 		productionE2E ? {
-			command: `npx vite build --mode e2e --outDir ${e2eOutDir} && npx vite preview --outDir ${e2eOutDir} --base ${pagesBase} --port 4174 --strictPort`,
+			command: `npx vite build --mode e2e --outDir ${e2eOutDir} && npx vite preview --outDir ${e2eOutDir} --base ${pagesBase} --port 4174 --strictPort --bypass-lock`,
 			url: e2eURL,
 			ignoreHTTPSErrors: true,
 			reuseExistingServer: false,
@@ -83,7 +85,7 @@ export default defineConfig( {
 			timeout: 60_000
 		},
 		{
-			command: `${prebuilt ? '' : 'npx vite build && '}npx vite preview --base ${pagesBase} --port 4173 --strictPort`,
+			command: `${prebuilt ? '' : 'npx vite build && '}npx vite preview --base ${pagesBase} --port 4173 --strictPort --bypass-lock`,
 			url: PREVIEW_URL,
 			ignoreHTTPSErrors: true,
 			reuseExistingServer: ! process.env.CI,
