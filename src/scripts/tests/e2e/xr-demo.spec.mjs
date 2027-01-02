@@ -23,7 +23,8 @@ async function runScenario( page, id ) {
 
 	await choice( page ).selectOption( id );
 	await run( page ).click();
-	await expect( run( page ) ).toBeEnabled();
+	// Un scénario dure plusieurs images : plus d'une minute sans carte graphique (CI).
+	await expect( run( page ) ).toBeEnabled( { timeout: 180_000 } );
 	await expect( status( page ) ).toHaveAttribute( 'data-error', 'false' );
 
 }
@@ -209,6 +210,8 @@ test( 'le miroir de chaque œil restitue les pixels de sa zone dans la couche XR
 
 test( 'les actions de la démo passent par les entrées XR, le suivi des prises et le recentrage', async ( { page } ) => {
 
+	// Le scénario le plus long : il enchaîne presque toutes les étapes de la démonstration, image par image.
+	if ( process.env.CI ) test.setTimeout( 1_500_000 );
 	await openDemo( page );
 	await runScenario( page, 'start' );
 	await waitForStereo( page );
@@ -293,16 +296,26 @@ test( 'les actions de la démo passent par les entrées XR, le suivi des prises 
 
 test( 'le guide se pilote et le vrai diagnostic reste exportable après le retour bureau', async ( { page } ) => {
 
+	if ( process.env.CI ) test.setTimeout( 1_500_000 );
 	await openDemo( page );
 	await guide( page, 'start' ).click();
 	await expect( choice( page ) ).toHaveValue( 'start' );
 	await guide( page, 'pause' ).click();
 	await expect( guide( page, 'pause' ) ).toHaveText( 'Reprendre' );
 	await waitForStereo( page );
+	// Le guide avance tout seul : sur une machine lente, il a pu dépasser « start » avant la pause.
+	// On vérifie donc « Suivant » et « Précédent » par rapport à l'étape où il s'est arrêté.
+	await expect( run( page ) ).toBeEnabled( { timeout: 180_000 } );
+	const [ paused, following ] = await choice( page ).evaluate( ( select ) => {
+
+		const ids = Array.from( select.options, ( option ) => option.value );
+		return ids.slice( ids.indexOf( select.value ) );
+
+	} );
 	await guide( page, 'next' ).click();
-	await expect( choice( page ) ).toHaveValue( 'concurrent' );
-	await guide( page, 'previous' ).click();
-	await expect( choice( page ) ).toHaveValue( 'start' );
+	await expect( choice( page ) ).toHaveValue( following );
+	await guide( page, 'previous' ).click( { timeout: 180_000 } );
+	await expect( choice( page ) ).toHaveValue( paused );
 	await guide( page, 'restart' ).click();
 	await expect( choice( page ) ).toHaveValue( 'detect' );
 	if ( await guide( page, 'pause' ).textContent() === 'Pause' ) await guide( page, 'pause' ).click();

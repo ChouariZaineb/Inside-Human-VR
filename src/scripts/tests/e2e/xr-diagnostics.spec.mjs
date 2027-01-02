@@ -42,7 +42,10 @@ test( 'le diagnostic est désactivé par défaut et explique l’absence de WebX
 test( 'IWER expose les deux yeux, les transferts, les contrôleurs et les interruptions dans le rapport', async ( { page } ) => {
 
 	await installQuest3( page );
-	await openApp( page, './?debugXR=1' );
+	// Scène de test, très légère : la cadence n'est mesurée qu'au-dessus d'une image par seconde, or l'accueil complet
+	// passe en dessous sur une machine sans carte graphique (CI).
+	await page.goto( './?test&debugXR=1' );
+	await page.waitForFunction( () => window.app?.engine?.isReady );
 	await expect( page.locator( '#xr-diagnostics' ) ).toHaveCount( 1 );
 	await enterVR( page );
 	// Le canvas est en plein écran sous IWER, le panneau DOM redevient accessible à la sortie.

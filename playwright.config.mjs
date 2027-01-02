@@ -45,9 +45,11 @@ export default defineConfig( {
 	// (vite.config.mjs fixe root: 'src').
 	testDir: './src/scripts/tests/e2e',
 	// Plus de temps sur les serveurs d'intégration continue (2 processeurs, WebGPU en rendu logiciel).
-	timeout: process.env.CI ? 180_000 : 90_000,
-	expect: { timeout: 15_000 },
-	fullyParallel: false,
+	timeout: process.env.CI ? 900_000 : 90_000,
+	expect: { timeout: process.env.CI ? 45_000 : 15_000 },
+	// Les tests sont indépendants : en CI, --shard les répartit un par un entre les machines
+	// (et non fichier par fichier). Un seul test à la fois par machine (workers: 1).
+	fullyParallel: Boolean( process.env.CI ),
 	workers: 1,
 	// En CI, un test qui échoue est relancé une fois ; Playwright le signale alors comme « flaky » (instable) dans le rapport.
 	retries: process.env.CI ? 1 : 0,
@@ -61,7 +63,8 @@ export default defineConfig( {
 		ignoreHTTPSErrors: true,
 		launchOptions: { args },
 		screenshot: 'only-on-failure',
-		trace: 'retain-on-failure'
+		// Enregistrer une trace ralentit beaucoup le rendu logiciel : en CI, seulement quand un test est relancé.
+		trace: process.env.CI ? 'on-first-retry' : 'retain-on-failure'
 	},
 
 	// --bypass-lock : Vite 8.4 refuse par défaut deux serveurs « preview » pour un même projet, or les tests

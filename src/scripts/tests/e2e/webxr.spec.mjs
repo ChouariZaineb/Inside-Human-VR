@@ -29,18 +29,28 @@ function watchErrors( page ) {
 async function enterAR( page, url = './' ) {
 
 	await openApp( page, url );
-	await page.locator( '#btn-ar' ).waitFor( { state: 'visible', timeout: 30_000 } );
+	await page.locator( '#btn-ar' ).waitFor( { state: 'visible', timeout: 60_000 } );
 	// Regarder 35° vers le bas : le réticule tombe sur la table.
 	await page.evaluate( () => window.__xrDevice.quaternion.set( Math.sin( - 0.305 ), 0, 0, Math.cos( - 0.305 ) ) );
 	await page.locator( '#btn-ar' ).click();
-	await page.waitForFunction( () => window.__ar.active && window.__ar.body && window.__ar.hitTest.valid, null, { timeout: 40_000 } );
+	await page.waitForFunction( () => window.__ar.active && window.__ar.body && window.__ar.hitTest.valid, null, { timeout: 60_000 } );
 
 }
 
 async function press( page ) {
 
 	await page.evaluate( () => window.__xrDevice.controllers.right.updateButtonValue( 'trigger', 1 ) );
-	await page.waitForTimeout( 250 );
+	// La gâchette reste appuyée au moins 3 images : sans carte graphique (CI), 250 ms peuvent tenir entre deux images.
+	await page.evaluate( () => new Promise( ( resolve ) => {
+
+		let frames = 0;
+		const stop = window.app.engine.onUpdate( () => {
+
+			if ( ++ frames === 3 ) { stop(); resolve(); }
+
+		} );
+
+	} ) );
 	await page.evaluate( () => window.__xrDevice.controllers.right.updateButtonValue( 'trigger', 0 ) );
 
 }
@@ -54,7 +64,7 @@ test( 'AR (émulateur) : réticule, pose ancrée, plans, maillage, profondeur, m
 	await capture( page, 'ar-reticule' );
 
 	await press( page );
-	await page.waitForFunction( () => window.__ar.placed && window.__ar.anchors.anchor, null, { timeout: 8_000 } );
+	await page.waitForFunction( () => window.__ar.placed && window.__ar.anchors.anchor, null, { timeout: 60_000 } );
 	const state = await page.evaluate( () => ( { y: window.__ar.model.position.y, planes: window.__ar.planes.count, meshes: window.__ar.meshes.count, depth: window.__ar.depth.usage, frames: window.__ar.depth.frames } ) );
 	expect( state.y ).toBeCloseTo( 0.75, 1 ); // posé sur la table
 	expect( state ).toMatchObject( { planes: 3, meshes: 1, depth: 'cpu' } );
@@ -89,7 +99,7 @@ test( 'VR (émulateur) : les deux mains sont suivies (sélection par pincement :
 	await page.evaluate( () => { window.__xrDevice.primaryInputMode = 'hand'; } );
 	await page.locator( '#btn-vr' ).click();
 	// Suivi des mains de Melek (core/XRHandTracking.mjs) : les deux mains doivent être suivies.
-	await page.waitForFunction( () => window.app.engine.isVR() && window.app.xr.handTracking.getDiagnostics().filter( ( hand ) => hand.tracked ).length === 2, null, { timeout: 20_000 } );
+	await page.waitForFunction( () => window.app.engine.isVR() && window.app.xr.handTracking.getDiagnostics().filter( ( hand ) => hand.tracked ).length === 2, null, { timeout: 60_000 } );
 	expect( await page.evaluate( () => window.app.xr.enabledFeatures ) ).toContain( 'hand-tracking' );
 	await capture( page, 'vr-mains' );
 	await page.evaluate( () => window.app.xr.exit() );
@@ -118,7 +128,7 @@ test( 'AR (simulé) : lumière estimée, dom-overlay, affiche, profondeur GPU', 
 		window.__sim.imageSpace = window.app.xr.presenter.referenceSpace.getOffsetReferenceSpace( new XRRigidTransform( { x: 0.45, y: 0.8, z: - 1 } ) );
 
 	} );
-	await page.waitForFunction( () => window.__ar.images.visible && window.__ar.root.getObjectByName( 'poumons-affiche' )?.visible, null, { timeout: 20_000 } );
+	await page.waitForFunction( () => window.__ar.images.visible && window.__ar.root.getObjectByName( 'poumons-affiche' )?.visible, null, { timeout: 60_000 } );
 	expect( await page.evaluate( () => window.__sim.gl.getError() ) ).toBe( 0 );
 	await page.locator( '#ar-overlay [data-ar="quit"]' ).dispatchEvent( 'click' ); // le canvas de l'émulateur recouvre la page
 	await page.waitForFunction( () => ! window.__ar.active );
@@ -154,9 +164,9 @@ test( 'VR (simulé) : couche de projection et panneaux de la visite en couches d
 	await installSimulatedFeatures( page );
 	await openApp( page );
 	await page.locator( '#btn-vr' ).click();
-	await page.waitForFunction( () => window.app.engine.isVR() && window.app.xr.presenter.layers.active, null, { timeout: 20_000 } );
+	await page.waitForFunction( () => window.app.engine.isVR() && window.app.xr.presenter.layers.active, null, { timeout: 60_000 } );
 	await page.evaluate( () => document.querySelector( '.organ-preview' ).click() );
-	await page.waitForFunction( () => window.app.xr.presenter.layers.count === 2 && window.__sim.quads.every( ( q ) => ! q.needsRedraw ), null, { timeout: 30_000 } );
+	await page.waitForFunction( () => window.app.xr.presenter.layers.count === 2 && window.__sim.quads.every( ( q ) => ! q.needsRedraw ), null, { timeout: 60_000 } );
 	expect( await page.evaluate( () => window.__sim.gl.getError() ) ).toBe( 0 );
 	await page.evaluate( () => window.app.lungsTour().stop() );
 	await page.waitForFunction( () => window.app.xr.presenter.layers.count === 0 );

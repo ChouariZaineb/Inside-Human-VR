@@ -30,6 +30,10 @@ test( 'le pont XR soumet les pixels de chaque œil avant et après un déplaceme
 		engine.scene.getObjectByName( 'test-scene' ).visible = false;
 		engine.scene.getObjectByName( 'teleport-points' ).visible = false;
 		engine.scene.background.set( 0x000000 );
+		// Ce test suit des pixels de couleur pure : on coupe le rendu réaliste, c'est-à-dire le fond dégradé
+		// (backgroundNode, prioritaire sur background) et le mappage tonal (255,0,0 → 242,39,39).
+		engine.scene.backgroundNode = null;
+		engine.renderer.toneMapping = THREE.NoToneMapping;
 		engine.player.position.set( 0, 0, 0 );
 		const markers = new THREE.Group();
 		const markerGeometry = new THREE.PlaneGeometry( 0.24, 0.24 );

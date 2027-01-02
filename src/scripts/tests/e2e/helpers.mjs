@@ -54,15 +54,17 @@ export async function enterDesktop( page ) {
 
 export async function selectAtReticle( page, expression ) {
 
-	await page.evaluate( ( expr ) => {
+	// On vise À NOUVEAU à chaque essai, comme un vrai joueur : à moins d'une image par seconde (CI sans carte
+	// graphique), une visée unique manquait parfois la cible et le test attendait sans jamais la corriger.
+	await expect.poll( () => page.evaluate( ( expr ) => {
 
-		const { camera } = window.app.engine;
-		camera.lookAt( eval( expr ).getWorldPosition( camera.position.clone() ) );
+		const { engine: { camera }, interaction } = window.app;
+		const target = eval( expr );
+		if ( interaction._hits.get( 'desktop' )?.object === target ) return true;
+		camera.lookAt( target.getWorldPosition( camera.position.clone() ) );
+		return false;
 
-	}, expression );
-	await expect.poll( () => page.evaluate( ( expr ) =>
-		window.app.interaction._hits.get( 'desktop' )?.object === eval( expr ), expression ),
-	`Le rayon du réticule doit toucher ${ expression }` ).toBe( true );
+	}, expression ), { message: `Le rayon du réticule doit toucher ${ expression }`, timeout: 30_000 } ).toBe( true );
 	await page.mouse.down();
 	await page.mouse.up();
 

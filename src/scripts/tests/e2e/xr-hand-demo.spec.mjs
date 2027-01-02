@@ -9,7 +9,8 @@ async function runScenario( page, id ) {
 
 	await choice( page ).selectOption( id );
 	await run( page ).click();
-	await expect( run( page ) ).toBeEnabled();
+	// Un scénario dure plusieurs images : plus d'une minute sans carte graphique (CI).
+	await expect( run( page ) ).toBeEnabled( { timeout: 180_000 } );
 	await expect( status( page ) ).toHaveAttribute( 'data-error', 'false' );
 
 }

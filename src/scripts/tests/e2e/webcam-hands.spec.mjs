@@ -39,17 +39,21 @@ test('webcam : pointage et pincement dans le vrai niveau bureau, arrêt des pist
   await expect(page.locator('#home')).toBeHidden();
   const pose=(ratio)=>webcamHand({aspect:4/3,size:0.13,x:0.5+0.33*0.13/(4/3),y:0.5+1.69*0.13,pinchRatio:ratio});
   await page.evaluate(landmarks=>{
-    const {engine,levels}=window.app;
+    const {engine,levels}=window.app, webcam=window.app.webcam();
+    // Sécurité normale : main perdue après 300 à 450 ms sans image. La CI, sans carte graphique, dépasse ce délai à
+    // chaque image ; on l'allonge ici, les tests unitaires de WebcamHandGestures vérifient la vraie valeur.
+    webcam.frameTimeout=webcam.gestures.options.maxFrameGapMs=10_000;
     engine.camera.lookAt(levels.current.zoomButton.mesh.getWorldPosition(engine.camera.position.clone()));
     window.__webcamTest.landmarks=[landmarks];
   },pose(0.75));
   await expect(panel.locator('[data-points]')).toContainText('21/21');
-  await expect.poll(()=>page.evaluate(()=>window.app.interaction.getPointed('webcam')===window.app.levels.current.zoomButton.mesh)).toBe(true);
+  // Le pointeur lissé rejoint la cible en plusieurs images : long quand il y a peu d'images par seconde (CI).
+  await expect.poll(()=>page.evaluate(()=>window.app.interaction.getPointed('webcam')===window.app.levels.current.zoomButton.mesh),{timeout:60_000}).toBe(true);
   await page.waitForTimeout(300); // ouverture préalable et stabilisation du filtre
   await page.evaluate(landmarks=>{window.__webcamTest.landmarks=[landmarks];},pose(0.05));
   await expect(panel.locator('[data-gesture]')).toHaveText('Pincement');
   await page.evaluate(landmarks=>{window.__webcamTest.landmarks=[landmarks];},pose(0.75));
-  await expect.poll(()=>page.evaluate(()=>window.app.levels.current.zoomed)).toBe(true);
+  await expect.poll(()=>page.evaluate(()=>window.app.levels.current.zoomed),{timeout:60_000}).toBe(true);
   await panel.getByRole('button',{name:'Arrêter le suivi webcam'}).click();
   await expect(panel).toBeHidden();
   await expect(page.locator('#home')).toBeVisible();

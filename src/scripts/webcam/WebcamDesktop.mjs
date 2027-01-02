@@ -30,6 +30,8 @@ export class WebcamDesktop {
 		this.isOpen = false;
 		this.attempt = 0;
 		this.graspOrgan = false;
+		/** Sans image de la webcam pendant ce délai (ms), la main est considérée perdue et tout est lâché. */
+		this.frameTimeout = FRAME_TIMEOUT;
 		this.gestures = new WebcamHandGestures();
 		this.screenPoint = new THREE.Vector2();
 		this.holder = new THREE.Group();
@@ -50,7 +52,7 @@ export class WebcamDesktop {
 		} );
 		this.engine.onUpdate( () => {
 
-			if ( this.lastFrame && performance.now() - this.lastFrameAt > FRAME_TIMEOUT ) this.clearInput( 'tracking' );
+			if ( this.lastFrame && performance.now() - this.lastFrameAt > this.frameTimeout ) this.clearInput( 'tracking' );
 
 		} );
 		document.addEventListener( 'visibilitychange', () => {
