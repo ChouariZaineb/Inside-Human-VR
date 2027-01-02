@@ -95,7 +95,8 @@ test.describe( 'Niveau des poumons en VR', () => {
 	test( 'déposer les 6 molécules au bon endroit termine la mission avec 100 points', async ( { page } ) => {
 
 		// Scénario long : 6 molécules portées une par une, avec leurs animations (0,8 s chacune).
-		test.setTimeout( 240_000 );
+		// La CI calcule les images sans carte graphique (moins d'une image par seconde) : il lui faut plus de temps.
+		test.setTimeout( process.env.CI ? 900_000 : 240_000 );
 
 		for ( let i = 0; i < 6; i ++ ) {
 
@@ -133,7 +134,15 @@ test.describe( 'Niveau des poumons en VR', () => {
 		await setButton( page, 'right', 'squeeze', 1 );
 		await moveController( page, 'right', [ - 1.5, 0.8, 0 ] ); // loin de l'alvéole et du capillaire
 		await setButton( page, 'right', 'squeeze', 0 );
-		await page.waitForTimeout( 1000 ); // animation de retour (0,8 s)
+
+		// On attend la fin de l'animation de retour (0,8 s de jeu), pas un délai fixe : elle avance image par image.
+		// La molécule doit revenir à sa place (elle flotte de ±4 cm).
+		await expect.poll( () => page.evaluate( () => {
+
+			const m = window.app.levels.current.molecules[ 0 ];
+			return m.group.position.distanceTo( m.home );
+
+		} ), { timeout: 60_000 } ).toBeLessThan( 0.06 );
 
 		const state = await page.evaluate( () => {
 
@@ -142,8 +151,7 @@ test.describe( 'Niveau des poumons en VR', () => {
 			return {
 				errors: level.gameState.errors,
 				correct: level.gameState.correct,
-				done: m.done,
-				distanceToHome: m.group.position.distanceTo( m.home )
+				done: m.done
 			};
 
 		} );
@@ -151,7 +159,6 @@ test.describe( 'Niveau des poumons en VR', () => {
 		expect( state.correct ).toBe( 0 );
 		expect( state.errors ).toBe( 0 );
 		expect( state.done ).toBe( false );
-		expect( state.distanceToHome ).toBeLessThan( 0.06 ); // revenue à sa place (elle flotte de ±4 cm)
 
 	} );
 

@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Capacités WebXR de l'appareil</title>
+<link rel="icon" href="data:,">
+<style>
+  :root { color-scheme: dark; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+  body { margin: 0; min-height: 100vh; background: radial-gradient(circle at 50% 30%, #18305a, #050b1a 70%); color: #e3f2fd; }
+  main { max-width: 1080px; margin: 0 auto; padding: 24px 16px 48px; }
+  h1 { margin: 0 0 4px; font-size: 1.5rem; } h1 span { color: #4fc3f7; }
+  .lead { margin: 0 0 18px; color: #b6cadb; line-height: 1.5; }
+  .modes { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
+  .chip { padding: 6px 12px; border-radius: 999px; border: 1px solid #4f819a; background: rgba(20, 47, 69, .7); font-size: .85rem; }
+  .chip[data-ok="true"] { border-color: #66bb6a; color: #c8f5cb; } .chip[data-ok="false"] { border-color: #ef9a9a; color: #ffd6d6; }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; }
+  button { min-height: 40px; padding: 0 16px; border-radius: 10px; border: 1px solid #4fc3f7; background: #12365a; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+  button:hover:not(:disabled) { background: #1b4f80; } button:disabled { opacity: .5; cursor: not-allowed; }
+  button:focus-visible { outline: 3px solid #ffd54f; outline-offset: 2px; }
+  .table-wrap { overflow-x: auto; border: 1px solid #24405e; border-radius: 14px; background: rgba(6, 18, 36, .85); }
+  table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+  th, td { padding: 10px 12px; text-align: left; vertical-align: top; border-bottom: 1px solid #1b3350; }
+  th { color: #90caf9; font-size: .78rem; letter-spacing: .05em; text-transform: uppercase; }
+  td.usage { color: #c9dbea; min-width: 260px; } td small { display: block; margin-top: 4px; color: #8fa9bf; }
+  code { color: #ffd54f; }
+  .status { white-space: nowrap; font-weight: 700; }
+  .status[data-s="active"] { color: #81c784; } .status[data-s="refusée"], .status[data-s="indisponible"] { color: #ef9a9a; }
+  .status[data-s="API présente"] { color: #90caf9; } .status[data-s="à tester"] { color: #ffd54f; }
+  .note { margin: 16px 0 0; font-size: .85rem; color: #9fb6c8; line-height: 1.5; }
+  #log { margin: 12px 0 0; font: 12px/1.5 ui-monospace, Consolas, monospace; color: #9fb6c8; white-space: pre-wrap; }
+</style></head>
+<body>
+<main>
+  <h1>WebXR Device API : <span>capacités de l'appareil</span></h1>
+  <p class="lead">Les 10 fonctionnalités demandées, leur usage dans Inside Human VR, et ce que cet appareil fait réellement.
+    « API présente » veut seulement dire que le navigateur connaît l'interface ; seul un test de session prouve qu'elle est <strong>active</strong>.</p>
+  <div class="modes" id="modes" aria-live="polite"></div>
+  <div class="actions">
+    <button id="test-vr" type="button">Tester en VR (immersive-vr)</button>
+    <button id="test-ar" type="button">Tester en AR (immersive-ar)</button>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Fonctionnalité</th><th>Sessions</th><th>Usage dans le projet</th><th>Statut</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </div>
+  <p class="note">Confidentialité : aucune image de caméra, donnée de profondeur, plan ou maillage n'est enregistré ni envoyé.
+    Ces données restent sur l'appareil, le temps de la session. Les tests ouvrent une session puis la referment aussitôt.
+    HTTPS obligatoire (localhost ou certificat mkcert).</p>
+  <div id="log" aria-live="polite"></div>
+</main>
+<script type="module" src="./xr-capabilities.mjs"></script>
+</body></html>

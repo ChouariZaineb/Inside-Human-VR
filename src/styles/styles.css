@@ -20,6 +20,9 @@ html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background:
     rgba(4, 11, 25, .92);
 }
 #home[hidden] { display: none; }
+#xr-actions { position: fixed; right: 16px; bottom: 16px; z-index: 20; max-width: 24rem; text-align: right; }
+#xr-status { margin: 8px 0 0; padding: 8px 12px; border-radius: 8px; background: #08182f; font-size: .83rem; }
+#xr-status:empty { display: none; }
 
 .welcome-shell { max-width: 1160px; margin: 0 auto; min-height: 100%; padding: 26px clamp(20px, 4vw, 48px) 22px; display: flex; flex-direction: column; }
 .welcome-top { display: flex; align-items: center; gap: 12px; }
@@ -42,6 +45,7 @@ html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background:
 .button-primary span { margin-left: 15px; font-size: 1.3rem; }
 .button-secondary { background: rgba(20, 47, 69, .7); border: 1px solid #4f819a; color: #effbff; }
 .button-secondary:hover:not(:disabled) { background: rgba(43, 95, 117, .8); }
+#btn-demo-xr { display: inline-flex; align-items: center; text-decoration: none; }
 .button:disabled { cursor: not-allowed; opacity: .55; }
 .resume-row { margin-top: 14px; }
 .button-resume { padding-inline: 16px; min-height: 43px; border: 1px solid #5ac7bd; background: rgba(32, 103, 95, .27); color: #baf6ee; font-size: .85rem; }
@@ -112,6 +116,24 @@ html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background:
 .dashboard-panel summary:focus-visible { outline: 3px solid #f5f9ff; outline-offset: 3px; }
 .dashboard-panel summary span { display: block; color: #91aec3; font-size: .76rem; font-weight: 450; margin-top: 5px; }
 .dashboard-content { padding: 0 14px 14px; }
+.xr-capabilities { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; font-size: .8rem; }
+.xr-capabilities li { display: flex; justify-content: space-between; gap: 10px; padding: 6px 8px; border-radius: 8px; background: rgba(20, 47, 69, .55); }
+.xr-capabilities b { font-weight: 650; } .xr-capabilities em { font-style: normal; color: #91aec3; white-space: nowrap; }
+.xr-capabilities em[data-ok="true"] { color: #8fe3a0; }
+.xr-capabilities-note { margin: 10px 2px 0; font-size: .72rem; line-height: 1.5; color: #9eb5c5; }
+.xr-capabilities-note a { color: #7fd6fb; }
+
+/* ---------- Réalité augmentée (dom-overlay) ---------- */
+.ar-ui { position: fixed; inset: 0; z-index: 40; pointer-events: none; }
+.ar-ui[hidden] { display: none; }
+.ar-ui__panel { position: absolute; top: 8px; left: 8px; right: 8px; padding: 10px 12px; border-radius: 14px; background: rgba(6, 18, 36, .82); border: 1px solid #4fc3f7; color: #e3f2fd; font: 14px/1.4 system-ui, "Segoe UI", sans-serif; pointer-events: auto; }
+.ar-ui__status { margin: 0 0 8px; font-weight: 600; }
+.ar-ui__buttons { display: flex; flex-wrap: wrap; gap: 6px; }
+.ar-ui__buttons button { min-height: 36px; padding: 0 10px; border: 1px solid #4fc3f7; border-radius: 9px; background: #12365a; color: #fff; font: inherit; font-size: 13px; cursor: pointer; }
+.ar-ui__legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 8px 0 0; padding: 0; list-style: none; font-size: 13px; }
+.ar-ui__privacy { margin: 6px 0 0; font-size: 11px; color: #9eb5c5; }
+.ar-ui .tour { pointer-events: auto; bottom: 8px; }
+.ar-ui .tour__keys, .ar-ui .tour__motion { display: none; }
 .dashboard-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 14px; }
 .dashboard-stat { border-radius: 10px; background: rgba(26, 66, 84, .55); padding: 10px 8px; min-width: 0; }
 .dashboard-stat-label { display: block; font-size: .66rem; color: #a5bdcf; margin-bottom: 8px; }

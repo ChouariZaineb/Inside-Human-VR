@@ -44,10 +44,11 @@ const BODY_Z = - 4;
  * @param {import('../systems/Interaction.mjs').Interaction} context.interaction
  * @param {import('../systems/Teleport.mjs').Teleport} context.teleport
  * @param {import('../data/GameState.mjs').GameState} [context.gameState] - Progression (niveaux débloqués).
- * @param {(organ: string) => void} [context.onOrganSelected] - Appelée quand on sélectionne un organe.
+ * @param {(organ: string, source: string) => void} [context.onOrganSelected] - Appelée quand on sélectionne un organe.
+ * @param {boolean} [context.demonstration=false] - Galerie d’observation pour la démonstration XR.
  * @returns {() => void} Fonction qui libère la scène.
  */
-export function createBodyScene( { engine, interaction, teleport, gameState = null, onOrganSelected = null } ) {
+export function createBodyScene( { engine, interaction, teleport, gameState = null, onOrganSelected = null, demonstration = false } ) {
 
 	const root = new THREE.Group();
 	root.name = 'body-scene';
@@ -106,11 +107,11 @@ export function createBodyScene( { engine, interaction, teleport, gameState = nu
 			onHover: ( { hovered } ) => { floater.hovered = hovered; },
 			onSelect: ( { source } ) => {
 
-				const unlocked = ! gameState || gameState.isUnlocked( name );
-				console.log( `[BodyScene] ${info.name} sélectionnés (${source}) : ${unlocked ? 'ouverture du niveau' : 'niveau verrouillé'}` );
+				const unlocked = demonstration || ! gameState || gameState.isUnlocked( name );
+				if ( ! demonstration ) console.log( `[BodyScene] ${info.name} sélectionnés (${source}) : ${unlocked ? 'ouverture du niveau' : 'niveau verrouillé'}` );
 				if ( unlocked ) {
 
-					if ( onOrganSelected ) onOrganSelected( name );
+					onOrganSelected?.( name, source );
 					return;
 
 				}
@@ -191,11 +192,13 @@ export function createBodyScene( { engine, interaction, teleport, gameState = nu
 			onHover: ( { hovered } ) => { hover = hovered; },
 			onSelect: ( { source } ) => {
 
-				console.log( `[BodyScene] Cœur sélectionné (${source}) : entrée dans le niveau 1` );
-				if ( onOrganSelected ) onOrganSelected( 'heart' );
+				if ( ! demonstration ) console.log( `[BodyScene] Cœur sélectionné (${source}) : entrée dans le niveau 1` );
+				onOrganSelected?.( 'heart', source );
 
 			},
 			grabbable: true,
+			// À portée de la main le pincement saisit, de loin il sélectionne l’organe.
+			handGrabNear: 0.25,
 			onGrab: ( { source } ) => {
 
 				// Le cœur vient dans la main, 50 cm devant la manette (ou devant les yeux en mode bureau).
@@ -210,6 +213,15 @@ export function createBodyScene( { engine, interaction, teleport, gameState = nu
 				heartHeld = false;
 				heartReturn = { t: 0, position: heartPivot.position.clone(), quaternion: heartPivot.quaternion.clone() };
 
+			},
+			onCancel: () => {
+
+				heartHeld = false;
+				heartReturn = null;
+				heartPivot.position.copy( heartHome.position );
+				heartPivot.quaternion.copy( heartHome.quaternion );
+				heartPivot.scale.setScalar( ORGAN_SCALE );
+
 			}
 		} );
 
@@ -219,7 +231,9 @@ export function createBodyScene( { engine, interaction, teleport, gameState = nu
 	const help = new UIPanel( { width: 1.3, height: 0.8 } );
 	help.setContent( {
 		title: 'Bienvenue dans le corps humain',
-		body: 'Vise le cœur avec le rayon et appuie sur la gâchette (ou pince les doigts) pour commencer la mission.\nVise un cercle au sol pour te téléporter.',
+		body: demonstration
+			? 'Visez un organe et actionnez la gâchette pour le sélectionner. Saisissez le cœur avec le grip.'
+			: 'Vise le cœur puis utilise la gâchette ou pince le pouce et l’index pour commencer.\nVise un cercle au sol pour te téléporter.',
 		variant: 'info'
 	} );
 	help.setPosition( 1.25, 1.25, - 2 );

@@ -65,11 +65,17 @@ jobs:
           retention-days: 14
 
   # 2. Tests de bout en bout dans un vrai Chromium, avec un casque Meta Quest 3 simulé (iwer).
+  #    Les serveurs n'ont pas de carte graphique : chaque image VR est longue à calculer, et la suite entière
+  #    dépasse 45 minutes. Elle est donc répartie sur 8 machines en parallèle (option --shard de Playwright).
   e2e:
-    name: Tests de bout en bout (Playwright + VR simulée)
+    name: Tests de bout en bout (Playwright + VR simulée) ${{ matrix.part }}/8
     needs: build
     runs-on: ubuntu-26.04
-    timeout-minutes: 20
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false # une partie en échec n'arrête pas les autres : on voit tous les problèmes d'un coup
+      matrix:
+        part: [ 1, 2, 3, 4, 5, 6, 7, 8 ]
     steps:
       - name: Récupérer le code
         uses: actions/checkout@v7
@@ -94,7 +100,7 @@ jobs:
 
       - name: Lancer les tests de bout en bout
         # Sous Linux, WebGPU passe par SwiftShader (rendu logiciel) : voir playwright.config.mjs.
-        run: npm run test:e2e
+        run: npm run test:e2e -- --shard=${{ matrix.part }}/8
         env:
           HEADLESS: '1'
           INSIDE_HUMAN_PREBUILT: '1'
@@ -104,7 +110,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: rapport-playwright
+          name: rapport-playwright-${{ matrix.part }}
           path: playwright-report/
           retention-days: 14
 

@@ -15,6 +15,7 @@ import * as THREE from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { lungTissueMaterial } from '../shaders/lungTissue.mjs';
+import { upgradeOrgan } from '../shaders/organMaterials.mjs';
 import { updateBreath } from '../shaders/breathing.mjs';
 import { createLungInterior } from './LungInterior.mjs';
 import { disposeSceneResources } from '../core/disposeSceneResources.mjs';
@@ -27,17 +28,18 @@ import { disposeSceneResources } from '../core/disposeSceneResources.mjs';
  *  bake   : géométries exprimées dans le repère de la partie (nécessaire aux matières TSL qui déforment)
  *  adjust : déformations d'un maillage précis { match, scale: [x, y, z], offset: [x, y, z] } autour de son centre
  *  tissue : maillages (regex) qui reçoivent la matière TSL du poumon (lungTissue.mjs)
+ *  look   : tissu pour le rendu réaliste (organMaterials.mjs : vernis humide, reflet velouté, rugosité)
  */
 export const PARTS = {
-  skeleton: { url: 'assets/models/skeleton.glb', fit: 'y', size: 1.8, rot: [0, 0, 0], inBody: [0, 0.9, 0], exploded: [0, 0.9, 0] },
+  skeleton: { url: 'assets/models/skeleton.glb', fit: 'y', size: 1.8, rot: [0, 0, 0], inBody: [0, 0.9, 0], exploded: [0, 0.9, 0], look: 'bone' },
   // lungs.glb : trachée + larynx (part01) et poumons (part02). Les poumons sont agrandis pour remplir la cage
   // thoracique (des clavicules au diaphragme) sans allonger la trachée, puis reçoivent la matière « tissu » qui respire.
   lungs:    { url: 'assets/models/lungs.glb',    fit: 'y', size: 0.42, rot: [0, 0, 0], inBody: [0, 1.41, -0.035], exploded: [0.75, 1.25, 0.1],
-              bake: true, adjust: [{ match: /part02/, scale: [1.1, 1.27, 1.05], offset: [0, 0, 0.011] }], tissue: /part02/ },
-  brain:    { url: 'assets/models/brain.glb',    fit: 'z', size: 0.165, rot: [0, 0, 0], inBody: [0, 1.675, -0.025], exploded: [0, 2.15, 0] },
+              bake: true, adjust: [{ match: /part02/, scale: [1.1, 1.27, 1.05], offset: [0, 0, 0.011] }], tissue: /part02/, look: 'airway' },
+  brain:    { url: 'assets/models/brain.glb',    fit: 'z', size: 0.165, rot: [0, 0, 0], inBody: [0, 1.675, -0.025], exploded: [0, 2.15, 0], look: 'brain' },
   // Vaisseaux sanguins (artères rouges + veines bleues) : Angiology (Z-Anatomy, CC BY-SA 4.0), réduit à 196 000 triangles. Absent = ignoré.
-  vessels:  { url: 'assets/models/vessels.glb',  fit: 'y', size: 1.8, rot: [0, 0, 0], inBody: [0, 0.9, 0], exploded: [0, 0.9, 0] },
-  heart:    { url: 'assets/models/heart.glb',    fit: 'y', size: 0.15, rot: [0, Math.PI, 0], inBody: [0.05, 1.32, 0.045], exploded: [-0.75, 1.25, 0.1] },
+  vessels:  { url: 'assets/models/vessels.glb',  fit: 'y', size: 1.8, rot: [0, 0, 0], inBody: [0, 0.9, 0], exploded: [0, 0.9, 0], look: 'vessel' },
+  heart:    { url: 'assets/models/heart.glb',    fit: 'y', size: 0.15, rot: [0, Math.PI, 0], inBody: [0.05, 1.32, 0.045], exploded: [-0.75, 1.25, 0.1], look: 'heart' },
 };
 
 const draco = new DRACOLoader().setDecoderPath(`${import.meta.env?.BASE_URL ?? './'}assets/models/tools/draco/`);
@@ -56,6 +58,7 @@ async function loadPart(name, cfg, base) {
   if (cfg.bake) bakeMeshes(root);
   for (const a of cfg.adjust ?? []) adjustMesh(root, a);
   if (cfg.tissue) applyTissue(root, cfg.tissue);
+  if (cfg.look) upgradeOrgan(root, cfg.look);
   root.traverse((o) => {
     if (!o.isMesh) return;
     o.frustumCulled = false;

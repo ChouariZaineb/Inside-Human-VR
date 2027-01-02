@@ -43,11 +43,16 @@ flowchart LR
 | 1 | `npm ci` | Installation |
 | 2 | `npx playwright install --with-deps chromium` | Le navigateur de test est installé |
 | 3 | Téléchargement du build | Playwright teste les ressources et la PWA sur le build produit par le job build |
-| 4 | `npm run test:e2e` | Les **24 tests** couvrent WebGPU, WebXR, le réticule, les missions anatomiques, les scores, les sauvegardes et la PWA. Les tests fonctionnels utilisent un build Vite en mode e2e, sous `/Inside-Human-VR/` |
-| 5 | Envoi du rapport (`if: always()`) | Le rapport Playwright (captures et traces en cas d'échec) est téléchargeable 14 jours depuis l'onglet **Actions** (artefact `rapport-playwright`) |
+| 4 | `npm run test:e2e -- --shard=N/8` | Les **44 tests**, répartis sur 8 machines en parallèle, couvrent WebGPU, WebXR, le réticule, les missions anatomiques, les scores, les sauvegardes et la PWA. Les tests fonctionnels utilisent un build Vite en mode e2e, sous `/Inside-Human-VR/` |
+| 5 | Envoi du rapport (`if: always()`) | Le rapport Playwright (captures et traces en cas d'échec) est téléchargeable 14 jours depuis l'onglet **Actions** (un artefact `rapport-playwright-N` par machine) |
 
 Sur les serveurs Linux de GitHub, il n'y a pas de carte graphique : WebGPU passe par **SwiftShader**, le rendu logiciel
 de Chromium (options dans `playwright.config.mjs`). Le code testé est exactement le même que sur un PC.
+
+**Pourquoi 8 machines ?** Sans carte graphique, l'accueil et les poumons (682 000 triangles) tournent à environ 0,5 image
+par seconde en VR (mesure faite sur une machine à 2 processeurs). Chaque action simulée attend plusieurs images, et la suite entière dépassait la limite de 45 minutes.
+`strategy.matrix` lance 8 copies du job `e2e` ; chacune exécute un huitième des tests (`--shard`). Avec `fail-fast: false`,
+une partie en échec n'arrête pas les autres. Le site n'est publié que si les 8 parties réussissent.
 
 ## 4. Job `deploy` : mise en ligne (`needs: [build, e2e]`)
 

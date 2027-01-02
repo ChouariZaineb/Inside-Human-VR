@@ -8,8 +8,9 @@ Ce document explique chaque fichier du moteur : ce qu'il fait, comment il le fai
 | `src/scripts/main.mjs` | Assemble toutes les pièces et lance l'application |
 | `src/scripts/core/Renderer.mjs` | Crée la scène, la caméra, les lumières et le WebGPURenderer |
 | `src/scripts/core/Engine.mjs` | L'API centrale que tout le monde utilise, et la boucle de rendu |
-| `src/scripts/core/XRManager.mjs` | Ouvre la session VR avec l'API WebXR Device et suit les deux manettes |
-| `src/scripts/core/XRPresenter.mjs` | Rend les deux yeux en WebGPU et envoie l'image au casque |
+| `src/scripts/core/XRManager.mjs` | Gère la session et associe les sources WebXR aux deux emplacements de manette |
+| `src/scripts/core/XRPresenter.mjs` | Rend les vues XR actives en WebGPU et copie l'image dans la couche de présentation |
+| `src/scripts/core/XRDiagnostics.mjs` | Affiche et exporte les données de diagnostic avec `?debugXR=1` |
 | `src/scripts/core/DesktopControls.mjs` | Le mode bureau : regarder à la souris, viser au réticule |
 | `src/scripts/systems/Interaction.mjs` | Savoir ce que l'utilisateur vise et sélectionne (raycasting) |
 | `src/scripts/systems/Teleport.mjs` | Se déplacer par téléportation, avec un fondu au noir |
@@ -29,9 +30,9 @@ Ce document explique chaque fichier du moteur : ce qu'il fait, comment il le fai
 | Réglage | Explication |
 |---|---|
 | `base: './'` | Les chemins sont relatifs : le site marche aussi dans un sous-dossier, comme sur GitHub Pages. |
-| `alias three → three/webgpu` | Les modules complémentaires de Three.js (« addons ») importent `'three'`. On les redirige vers `'three/webgpu'` pour n'avoir qu'**une seule copie** de Three.js. Deux copies casseraient le rendu. |
+| Plugin `inside-human-three-cdn` et carte d’importation HTML | Réécrivent et résolvent les imports de Three.js vers la même version `0.187.0` sur jsDelivr. |
 | `target: 'esnext'` | On produit du JavaScript moderne : WebGPU n'existe de toute façon que dans les navigateurs récents. |
-| `server.https` | Ajouté par Yessmine : si un certificat existe dans `certs/`, le serveur passe en HTTPS (utile pour un vrai casque en réseau). |
+| `server.https` | Active le HTTPS lorsque le projet trouve les deux fichiers PEM correspondant au certificat et à sa clé dans `certs/` ou `certificates/`. |
 
 ## 2. `src/scripts/main.mjs` : l'assemblage
 
@@ -53,14 +54,14 @@ C'est le point d'entrée, chargé par `src/index.html`. Il crée les objets dans
 **Ce qu'il crée :**
 - `scene` : la scène 3D, avec une couleur de fond.
 - `camera` : une `PerspectiveCamera` (champ de vision 70°, `near` = 0,01 m car on est miniaturisé, `far` = 200 m), placée à 1,6 m (hauteur des yeux).
-- deux lumières : une `HemisphereLight` (lumière d'ambiance ciel/sol) et une `DirectionalLight` (comme le soleil).
+- une `HemisphereLight` et deux `DirectionalLight` pour l’éclairage commun.
 - le **`WebGPURenderer`** : `antialias` (bords lisses), `pixelRatio` limité à 2 en mode bureau. Son gestionnaire XR intégré est désactivé (`xr.enabled = false`) : la VR passe par `XRManager` et `XRPresenter`.
 
 **Points importants :**
 - `await renderer.init()` : WebGPU s'initialise de façon **asynchrone** (il faut demander la carte graphique). La console affiche `[Renderer] Backend : WebGPU`.
 - **WebGPU obligatoire** : le `WebGPURenderer` de Three.js sait repasser tout seul sur WebGL 2 quand le navigateur n'a pas WebGPU. Nous refusons ce repli : si `navigator.gpu` n'existe pas, ou si le backend obtenu n'est pas WebGPU, `init()` lève une erreur, et `main.mjs` l'affiche sur l'écran d'accueil en bloquant les boutons.
 - `render()` : mode bureau, une caméra, via `DirectRenderPipeline`.
-- `renderStereo(arrayCamera)` : mode VR, **les deux yeux en une seule passe WebGPU**. L'`ArrayCamera` contient une sous-caméra par œil, chacune avec son `viewport` (moitié gauche, moitié droite de l'image).
+- `renderStereo(arrayCamera)` transmet au renderer WebGPU une sous-caméra par vue active valide, avec sa projection et son viewport.
 - `setXRSize(l, h)` / `restoreSize()` : en VR, le canvas prend la taille de l'image du casque (pixel ratio 1) ; on revient à la taille de la fenêtre en sortant.
 
 ## 4. `src/scripts/core/Engine.mjs` : l'API centrale
@@ -74,7 +75,7 @@ C'est une **façade** : une seule entrée simple pour tout le moteur.
 | `engine.onUpdate(cb)` | Enregistre une fonction appelée à chaque image avec `(delta, elapsed)`. Renvoie une fonction pour se désabonner. |
 | `engine.isVR()` | Vrai pendant une session VR (`engine.xrActive`, mis à jour par `XRManager`). |
 | `engine.step(t)` | Met à jour la logique d'une image (toutes les fonctions `onUpdate`). Appelé par la boucle du bureau ET par celle du casque. |
-| `engine.renderStereo(cam)` | Rendu VR des deux yeux (voir `Renderer`). |
+| `engine.renderStereo(cam)` | Rendu VR des vues actives (voir `Renderer`). |
 | `engine.pauseDesktopLoop(oui/non)` | Arrête la boucle de la fenêtre pendant la VR, la relance après. |
 | `engine.resetCameraPose()` | Remet la caméra à 1,6 m, regard droit devant (en sortie de VR). |
 | `engine.start()` | Lance la boucle du mode bureau avec `setAnimationLoop`. |
@@ -85,7 +86,8 @@ C'est une **façade** : une seule entrée simple pour tout le moteur.
 3. Toutes les fonctions `onUpdate` sont appelées (`step`).
 4. La scène est dessinée : `render()` en bureau, `renderStereo()` en VR.
 
-**Deux rythmes d'images** : en mode bureau, `setAnimationLoop` suit l'écran ; en VR, c'est `session.requestAnimationFrame` (le casque, 72 à 120 images par seconde) qui appelle `step` puis `renderStereo`.
+En mode bureau, le moteur utilise `setAnimationLoop`. En VR, il suspend cette boucle et utilise les callbacks
+`session.requestAnimationFrame` pour appeler `step` puis `renderStereo` lorsque les poses et les vues sont valides.
 
 ## 5. `src/scripts/core/XRManager.mjs` : la session VR avec l'API WebXR Device
 
@@ -95,16 +97,20 @@ C'est une **façade** : une seule entrée simple pour tout le moteur.
 - L'événement `devicechange` relance la vérification si un casque (ou l'émulateur) apparaît plus tard.
 
 **Démarrer la VR (`enter`)** :
-1. `navigator.xr.requestSession('immersive-vr', { requiredFeatures: ['local-floor'] })` : la session immersive.
-2. Écoute des événements de la session : `inputsourceschange` (manettes ajoutées ou retirées), `selectstart` (gâchette), `squeezestart` / `squeezeend` (bouton grip).
-3. Arrêt de la boucle du bureau, puis `presenter.start(session)` (voir `XRPresenter`).
-4. En fin de session (`end`), la caméra reprend sa pose du mode bureau et la boucle de la fenêtre repart.
+1. Quand le moteur est prêt, le clic demande `immersive-vr` avec `local-floor` obligatoire. Le bouton est désactivé pendant les transitions.
+2. La session suspend la boucle bureau et confie l'affichage à `XRPresenter`. `firstframe` indique que la première image a été copiée dans la couche XR.
+3. En fin de session (`end`), les prises en cours sont annulées, les écouteurs et les ressources XR sont libérés et le bureau reprend.
 
 **Les manettes** :
-- Deux groupes par manette, créés une fois et placés dans `engine.player` (ils suivent les téléportations) : le **rayon** (`targetRaySpace`) et la **main** (`gripSpace`, avec le modèle 3D officiel de la manette, `XRControllerModelFactory`).
-- `session.inputSources` : la manette gauche prend l'index 0, la droite l'index 1.
-- À chaque image : `frame.getPose(source.targetRaySpace, localFloor)` et `frame.getPose(source.gripSpace, localFloor)` donnent la matrice de chaque manette.
-- Événements émis pour les autres modules : `select`, `squeezestart`, `squeezeend`, `sessionstart`, `sessionend`.
+- Deux emplacements dans `engine.player` suivent les téléportations. L'identité de `XRInputSource` déduplique les notifications. Les mains gauche et droite ont chacune un emplacement préféré. Au retrait d'une source, une source encore présente peut reprendre l'emplacement libre.
+- `targetRaySpace` donne le rayon et `gripSpace` donne la pose du modèle de manette. Les poses sont calculées dans le repère actif. Une pose perdue invalide le pointeur et annule la prise.
+- `selectstart` arme la sélection, `select` la déclenche une fois et `selectend` termine le geste. `squeezestart` tente la prise, `squeeze` effectue le lâcher et `squeezeend` annule une prise qui reste active. La sélection, la saisie et le lâcher lisent la pose dans le `XRInputSourceEvent.frame` associé.
+
+Une session masquée ou défocalisée suspend le rendu applicatif et les interactions jusqu'au retour d'une pose visible. Un `reset` du repère annule les interactions en cours et compense le changement d'origine quand le navigateur fournit une transformation. Une perte du contexte WebGL du casque termine l'immersion et rend le bureau. La perte du périphérique WebGPU commun demande de recharger la page.
+
+Le bouton « Quitter la VR » est disponible dans la scène et dans la page miroir. Dans le miroir, il est accessible au clavier et Échap demande aussi la sortie. Le menu système du casque permet également de terminer la session.
+
+**Fonctionnalités négociées en option.** `hand-tracking` permet d'utiliser une main lorsque le navigateur l'expose comme un `tracked-pointer` avec des événements standards. Les articulations, les modèles de mains et les gestes dédiés sont hors périmètre. `bounded-floor` peut être accordé à la session. L'application utilise `local-floor` et ne lit pas `boundsGeometry`.
 
 ## 6. `src/scripts/core/DesktopControls.mjs` : le mode bureau
 
@@ -128,22 +134,23 @@ C'est le **patron Strategy** : la même logique avec deux sources d'entrée diff
 3. Par défaut, l'objet survolé s'allume (couleur `emissive` du matériau).
 4. En VR, la ligne du rayon s'arrête sur l'objet touché.
 
-**La sélection** : quand `xr` ou `desktop` émet `select`, on prend l'objet visé par ce pointeur et on appelle son `onSelect({ object, point, source })`.
+**La sélection.** En VR, le rayon de l'événement recalcule l'intersection à l'instant de l'action. En bureau, la sélection utilise le réticule. Dans les deux cas, la cible reçoit `onSelect({ object, point, source })`.
 
 **La saisie (grab)** :
 - Un objet enregistré avec `grabbable: true` peut être saisi : bouton **grip** en VR (`squeezestart`), **clic droit maintenu** en bureau.
 - L'objet visé est accroché à la manette (ou à la caméra) avec `holder.attach(objet)`, qui garde sa position dans le monde : il suit la main.
-- Au relâchement, il est rendu à son parent d'origine (`parent.attach(objet)`) et `onRelease({ object, position })` reçoit l'endroit du lâcher, pour que le niveau décide quoi faire.
+- Une seule source peut tenir un objet. Après un lâcher terminé, `onRelease({ object, position })` reçoit sa position dans le monde.
+- Si la prise est annulée, l'objet retrouve son parent et sa transformation locale d'origine. `onCancel` rétablit l'état du niveau sans déclencher de dépôt ni de score.
 
-**API** : `addSelectable(objet, { onHover, onSelect, highlight, grabbable, onGrab, onRelease })`, `removeSelectable(objet)`, `clear()`, `isHeld(objet)`.
+**API** — `addSelectable(objet, { onHover, onSelect, highlight, grabbable, canGrab, onGrab, onRelease, onCancel })`, `removeSelectable(objet)`, `clear()`, `isHeld(objet)`.
 Un objet enregistré l'est avec tous ses enfants : viser un enfant compte comme viser le parent.
 
 ## 8. `src/scripts/systems/Teleport.mjs` : se déplacer
 
 - `setPoints([{ position, rotationY }])` crée un **disque bleu** au sol pour chaque point et l'enregistre dans `Interaction`.
 - Viser un disque le fait grossir et tourner ; le sélectionner lance `teleportTo(point)`.
-- **Fondu au noir** : une petite sphère noire collée à la caméra devient opaque en 0,15 s, le joueur est déplacé, puis elle redevient transparente en 0,15 s. C'est une sphère et non un effet d'écran pour que le fondu soit visible aussi dans le casque.
-- **Déplacement (`_move`)** : on déplace `engine.player`. En VR, la tête de l'utilisateur n'est pas forcément au centre du groupe (il peut s'être déplacé dans sa pièce) : on corrige pour que **la tête** arrive exactement sur le point.
+- Une sphère autour de la caméra devient opaque en 0,15 s. En VR, le déplacement attend la soumission d'une image au noir à la couche XR. Le fondu se relève après le saut. Un changement de niveau ou une interruption annule le saut en attente.
+- **Déplacement (`_move`)**. Le moteur déplace `engine.player` et compense le décalage horizontal de la tête pour rejoindre le point visé, en conservant la hauteur dans le repère au sol.
 - Touches 1 à 9 en mode bureau : téléportation directe vers le point n°1 à 9.
 - **Pourquoi la téléportation ?** Un déplacement continu en VR provoque le mal des transports (les yeux voient bouger, le corps ne sent rien).
 
@@ -202,22 +209,20 @@ Il **hérite de `BaseLevel`** (classe de Melek, patron Template Method) : il ne 
 
 Il fait le lien entre la session WebXR et le `WebGPURenderer`.
 
-**Au démarrage (`start`)** :
-1. un contexte WebGL compatible XR (`xrCompatible: true`) et une couche `XRWebGLLayer`, déclarée avec `session.updateRenderState({ baseLayer })` ;
-2. l'espace de référence `session.requestReferenceSpace('local-floor')` (origine au sol) ;
-3. la boucle du casque : `session.requestAnimationFrame(onFrame)`.
+`start` configure le contexte WebGL 2 et la couche `XRWebGLLayer` avec `session.updateRenderState`, demande une
+référence `local-floor` et programme la boucle XR.
 
-**À chaque image (`_onFrame`)** :
-1. `frame.getViewerPose(localFloor)` : la pose de la tête, copiée dans `engine.camera` (enfant de `player`) ;
-2. pour chaque vue (œil) : `layer.getViewport(view)` → viewport de la sous-caméra, `view.projectionMatrix` → sa projection, `view.transform` → sa position (multipliée par la matrice de `player`, pour suivre les téléportations) ;
-3. les manettes sont placées (événement `frame` → `XRManager`) ;
-4. `engine.step()` : toute la logique (Interaction, Teleport, niveaux), comme en mode bureau ;
-5. `engine.renderStereo(arrayCamera)` : **rendu WebGPU des deux yeux en une passe** ;
-6. `_present()` : **copie** de l'image vers le casque, avec `texImage2D` (canvas WebGPU → texture) puis `blitFramebuffer` (texture → framebuffer de la couche). L'image est retournée à la copie (`UNPACK_FLIP_Y_WEBGL`), car le canvas a son origine en haut et WebGL en bas.
+1. `frame.getViewerPose(referenceSpace)` fournit la tête et les vues. La pose de la tête est copiée dans `engine.camera`.
+2. `XRManager` met à jour les manettes et `engine.step()` exécute la logique des interactions, de la téléportation et des niveaux.
+3. Les poses des vues sont composées avec la matrice du joueur mise à jour. Les viewports sont convertis à partir du coin inférieur
+   gauche de WebGL et la profondeur de chaque projection est convertie vers WebGPU. La liste des sous-caméras suit les vues valides.
+4. `engine.renderStereo(arrayCamera)` dessine ces vues dans le canvas WebGPU. Le présentateur relit la taille de la couche à chaque image.
+5. `_present()` valide la destination et copie la couleur avec `texImage2D`, `UNPACK_FLIP_Y_WEBGL` et `blitFramebuffer`. Un transfert
+   réussi déclenche `firstframe` lors du premier succès et `framesubmitted` après chaque succès.
 
-**Pourquoi copier vers une couche WebGL ?** Aujourd'hui, WebXR n'affiche dans le casque que des couches WebGL. La couche WebGPU (`XRGPUBinding`, module *WebXR/WebGPU Binding* du W3C) n'est encore qu'un brouillon, derrière des drapeaux expérimentaux de Chrome, et Immersive Web Emulator ne la propose pas. Le rendu reste donc 100 % WebGPU ; seule la copie finale passe par WebGL, sans aucun dessin. Le jour où `XRGPUBinding` sera disponible, seule `_present()` changera.
-
-**Avec l'émulateur** : la taille de l'image peut changer après le démarrage (l'émulateur adapte le canvas à la fenêtre) ; elle est relue à chaque image.
+Cette architecture utilise le pont WebGL 2 et `XRWebGLLayer`. Les conventions de projection, les étapes de la copie et la comparaison
+avec `XRGPUBinding` figurent dans [WEBXR_DEVICE_API.md](WEBXR_DEVICE_API.md). Le paramètre `?debugXR=1` affiche l’état du moteur XR,
+les métriques disponibles et les erreurs de présentation. [Panneau de diagnostic](WEBXR_DEVICE_API.md#panneau-facultatif-et-export-json).
 
 ## 14. La Progressive Web App (PWA)
 
@@ -240,7 +245,8 @@ Deux détails techniques :
 
 ## 15. Interactivité avancée : vibrations et joysticks
 
-**Retour haptique (`XRManager.pulse`)** : chaque manette WebXR expose un `gamepad` (API Gamepad). Sa méthode `hapticActuators[0].pulse(intensité, durée)` la fait vibrer. `Interaction` l'appelle :
+**Retour haptique (`XRManager.pulse`)**. Si le gamepad expose un actionneur, le moteur demande une vibration via
+`hapticActuators[0].pulse` ou `vibrationActuator.playEffect` selon l’interface disponible. Les interactions utilisent les valeurs suivantes.
 
 | Action | Intensité | Durée |
 |---|---|---|
@@ -250,7 +256,7 @@ Deux détails techniques :
 | Lâcher | 0,3 | 30 ms |
 | Palier de rotation sur soi | 0,3 | 30 ms |
 
-**Joysticks (`XRManager.getThumbstick`)** : avec le mapping standard des manettes (`xr-standard`), le joystick correspond aux axes 2 (gauche-droite) et 3 (haut-bas) de `gamepad.axes`, entre -1 et 1.
+**Joysticks (`XRManager.getThumbstick`).** Le mapping `xr-standard` réserve les axes 2 et 3 au joystick. Les axes 0 et 1 correspondent au pavé tactile. Pour une manette sans mapping standard, seuls les axes d'un composant `thumbstick` identifié dans son profil sont utilisés. Après une perte de suivi ou une interruption, les axes doivent revenir au neutre avant une nouvelle rotation ou manipulation.
 
 **`src/scripts/systems/Manipulation.mjs`** utilise ces axes à chaque image :
 - **mains libres** : joystick à gauche ou à droite → **rotation sur soi de 30°** (*snap turn*). Un palier est déclenché au-delà de 0,7 et le suivant seulement après un retour sous 0,3 (hystérésis), pour ne pas enchaîner les rotations. La rotation se fait **autour de la tête** : on ramène la tête à l'origine, on fait tourner `player`, puis on remet la tête en place ;
@@ -274,7 +280,7 @@ Une zone morte de 0,15 ignore les petits mouvements involontaires du joystick.
 | Manifeste | Fichier JSON qui décrit une PWA (nom, icônes, affichage) pour l'installer |
 | Retour haptique | Vibration de la manette pour confirmer une action |
 | Snap turn | Rotation sur soi par paliers (ici 30°), plus confortable qu'une rotation continue |
-| `ArrayCamera` | Caméra de Three.js qui regroupe plusieurs sous-caméras (ici, une par œil) |
+| `ArrayCamera` | Caméra de Three.js qui regroupe une sous-caméra par vue XR valide |
 | `immersive-vr` | Mode de session WebXR où l'on est entièrement dans le monde virtuel |
 | `local-floor` | Espace de référence dont l'origine est au niveau du sol |
 | Raycasting | Lancer un rayon pour savoir quel objet il touche |

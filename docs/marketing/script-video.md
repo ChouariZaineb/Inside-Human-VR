@@ -1,22 +1,28 @@
-# Vidéo de démonstration — script (5 minutes, voix off, sans musique)
+# Vidéo de démonstration — script (voix off, sans musique)
 
-Format : capture d'écran de l'application (mode bureau ou casque) + voix off enregistrée par un membre de l'équipe. **Pas de musique** ; seuls les sons de l'application (battements, souffle) restent audibles, à faible volume.
-Débit : environ 140 mots/minute → ce texte fait ~700 mots (≈ 5 min).
+Vidéo : `docs/marketing/video/inside-human-vr-demo.mp4` (1280×720, 30 i/s, 2:58).
+Elle est **filmée automatiquement dans le vrai jeu** par `src/assets/models/tools/video/generer-video.mjs` ; le texte de la voix off est dans `src/assets/models/tools/video/scenes.mjs` (ce tableau en est la copie). **Pas de musique** ; diapositive de garde au début.
 
-| # | Durée | Image | Voix off |
+| # | Temps | Image | Voix off |
 |---|-------|-------|----------|
-| 0 | 0:00–0:15 | **Diapositive de titre** : « Inside Human VR — Explorer le corps humain en réalité virtuelle ». Noms de l'équipe, Sup'Com, année. | (silence ou) « Inside Human VR, une application de réalité virtuelle pour explorer le corps humain. » |
-| 1 | 0:15–0:50 | Accueil : trois organes, Entrer en VR / Mode bureau. | « Notre projet est une application web WebXR : elle fonctionne dans un casque autonome ou dans un simple navigateur, sans installation. Trois niveaux, trois organes : le cœur, les poumons et le cerveau. Chaque niveau se débloque quand on réussit le précédent. » |
-| 2 | 0:50–1:50 | Niveau cœur : vue d'ensemble, battements, globules dans les vaisseaux, pointage des chambres. | « Premier niveau : le cœur. Il bat au rythme d'un cœur au repos, et ce rythme pilote à la fois l'animation du muscle, le flux des globules rouges et le son. Le sang bleu, pauvre en oxygène, arrive par la veine cave ; il traverse l'oreillette et le ventricule droits, puis part vers les poumons. Pointe un élément pour afficher son rôle. La mission : suivre le chemin du sang dans le bon ordre. » |
-| 3 | 1:50–2:50 | Niveau poumons : respiration, bronches, circulation bleu → rouge ; clic « Réussite » (lueur dorée). | « Deuxième niveau : les poumons. Ils se gonflent à l'inspiration et se vident à l'expiration, avec un souffle sonore synchronisé. Dans chaque poumon, le sang passe du bleu au rouge : c'est l'hématose, l'échange gazeux entre l'air et le sang. La mission consiste à déplacer l'oxygène vers le sang et le dioxyde de carbone vers l'air. » |
-| 4 | 2:50–3:50 | Niveau cerveau : cortex translucide, neurones, impulsion lumineuse qui traverse la chaîne sensoriel → relais → moteur. | « Troisième niveau : le cerveau. Un message nerveux est une impulsion électrique qui voyage le long des neurones. Ici, elle traverse le neurone sensoriel, le neurone relais, puis le neurone moteur. À toi de les sélectionner dans l'ordre. Une erreur déclenche un flash rouge et retire des points. » |
-| 5 | 3:50–4:25 | Démo de la voix : bouton « Lire à voix haute » ; son spatialisé (casque : tourner la tête). | « Les explications peuvent être lues à voix haute grâce à la synthèse vocale du navigateur. Le son est spatialisé : en casque, on entend le cœur battre à sa position dans l'espace. » |
-| 6 | 4:25–4:50 | Schéma d'architecture (docs/design-notebook/classes.png). | « Côté technique : Three.js avec WebGPU, des shaders écrits en TSL pour la respiration, le flux sanguin et l'influx nerveux, un bus d'événements qui relie les niveaux, le son et les effets. » |
-| 7 | 4:50–5:00 | Diapositive finale : lien du dépôt, noms, « Contenu à valider par un enseignant de biologie ». | « Merci de votre attention. » |
+| 0 | 0:00–0:10 | Diapositive de garde : titre, sous-titre, noms de l'équipe, Sup'Com. | « Inside Human VR. Un voyage à l'intérieur du corps humain, en réalité virtuelle et augmentée, directement dans le navigateur. » |
+| 1 | 0:10–0:36 | Écran d'accueil de l'application : les trois missions, puis la galerie des organes. | « Notre projet est une application web WebXR, et une application installable qui fonctionne hors ligne. Elle s'ouvre dans un casque de réalité virtuelle ou dans un simple navigateur, sans installation. Le parcours compte trois missions : le cœur, les poumons et le cerveau. Chaque mission réussie débloque la suivante, et la progression est sauvegardée sur l'appareil. » |
+| 2 | 0:36–1:05 | Mission du cœur : le modèle 3D bat, puis le schéma de la circulation (sang violet / rouge). | « Première mission : le cœur. Le modèle anatomique bat au rythme d'un cœur au repos, avec une matière de tissu humide qui reflète la lumière. Le schéma de circulation montre le trajet du sang : pauvre en oxygène, en violet, il arrive par la veine cave et traverse le cœur droit vers les poumons ; riche en oxygène, en rouge, il revient au cœur gauche puis repart vers le corps. La mission consiste à suivre ce chemin dans le bon ordre. » |
+| 3 | 1:05–1:29 | Mission des poumons : respiration du modèle, puis vue intérieure (alvéole, échanges O₂ / CO₂). | « Deuxième mission : les poumons. Ils respirent grâce à un shader qui déforme le vrai modèle : la base descend quand le diaphragme se contracte. À l'intérieur, l'oxygène passe de l'air au sang et le dioxyde de carbone du sang à l'air. Dans la mission, il faut déplacer chaque molécule au bon endroit, à la manette, à la souris ou avec les mains. » |
+| 4 | 1:29–1:47 | Visite guidée des poumons : chapitre 3, sous-titres affichés. | « Un clic sur les poumons lance une visite guidée commentée, du corps entier jusqu'à l'arbre bronchique et aux alvéoles. Les sous-titres restent affichés, la voix peut être coupée, et en réalité virtuelle les changements de point de vue se font par fondus, pour éviter le mal des transports. » |
+| 5 | 1:47–2:09 | Mission du système nerveux : encéphale, neurone 3D, puis la chaîne du réflexe. | « Troisième mission : le système nerveux. Un message nerveux est une impulsion électrique qui voyage d'un neurone à l'autre. On explore l'encéphale, puis un vrai neurone, puis le réflexe : neurone sensoriel, neurone relais, neurone moteur. Une erreur déclenche un flash rouge et coûte des points. » |
+| 6 | 2:09–2:38 | Réalité augmentée (casque Quest 3 émulé, pièce de synthèse) : réticule, corps posé sur la table, plans détectés, occultation par la profondeur. | « Avec un téléphone ou un casque compatible, le bouton « Voir sur ma table » passe en réalité augmentée. Un réticule suit les surfaces réelles ; un appui pose le corps humain sur la table, et une ancre le garde en place. Les plans et le maillage de la pièce sont détectés, les molécules rebondissent sur la table, et la profondeur permet à un objet réel de cacher les organes. Aucune image de la caméra n'est enregistrée. » |
+| 7 | 2:38–2:55 | Diapositive technique : Three.js WebGPU, TSL, Service Worker, WebXR Device API. | « Côté technique : Three.js avec WebGPU, des shaders écrits en TSL pour la respiration, le flux sanguin et l'influx nerveux, un Service Worker pour le mode hors ligne, et les fonctionnalités de la WebXR Device API, testées avec un casque émulé. » |
+| 8 | 2:55–2:58 | Diapositive finale : lien du dépôt, équipe, mention de relecture scientifique. | « Merci de votre attention. » |
 
-## Conseils de tournage
-- Résolution 1920×1080, 30 i/s ; masquer la barre de favoris ; fermer les notifications.
-- Enregistrer la voix à part (Audacity) dans une pièce calme, puis la caler sur l'image ; vérifier que le volume des sons de l'application ne couvre pas la voix.
-- Capturer la scène du casque avec la diffusion (cast) du casque, ou en mode bureau si indisponible.
-- Pour la scène 4, la page `/assets/models/sandbox/organs.html?o=brain` lance une impulsion toutes les 4 s.
-- Vérifier tous les faits avec `src/assets/missions/missions.json` (déjà relu par l'équipe, relecture enseignant à faire).
+## Refaire la vidéo
+Voir `docs/TACHES_YESSMINE.md` (section « Refaire la vidéo »). Pour une seule scène : `--seulement=02-coeur`.
+
+## Voix off
+- Par défaut : voix Windows « Microsoft Hortense » (synthèse locale). **Droits de diffusion à vérifier** avant une publication.
+- Pour enregistrer votre propre voix : un fichier par scène (`00-titre.wav`, `01-accueil.wav`, …) dans un dossier, puis `--voix=dossier`. La durée de chaque scène suit alors la durée de chaque enregistrement.
+- Enregistrer dans une pièce calme (Audacity), lire le texte ci-dessus sans le modifier.
+
+## Vérifications
+- Tous les faits viennent de `src/assets/missions/missions.json` (relu par l'équipe ; relecture par un enseignant à faire).
+- Aucune image, aucun son et aucun texte externe ; aucune image de caméra (la pièce de la scène 6 est une pièce de synthèse de l'émulateur).

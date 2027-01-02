@@ -9,7 +9,7 @@
 //
 // Le maillage doit être exprimé dans le repère du poumon (y vers le haut) : RealBody le « cuit » au
 // chargement (option `bake` de PARTS).
-import { MeshStandardNodeMaterial } from 'three/webgpu';
+import { MeshPhysicalNodeMaterial } from 'three/webgpu';
 import { float, mix, uniform, normalLocal, normalView, positionLocal, positionViewDirection, smoothstep, texture, vec3, materialColor, materialOpacity, mx_worley_noise_float } from 'three/tsl';
 import { breath } from './breathing.mjs';
 
@@ -36,11 +36,11 @@ export function breathDeform( { minY, maxY }, position = positionLocal ) {
 /**
  * @param {import('three').MeshStandardMaterial} source - Matériau d'origine (textures conservées).
  * @param {{ minY: number, maxY: number }} bounds - Hauteur du poumon dans son repère (bas → haut).
- * @returns {MeshStandardNodeMaterial}
+ * @returns {MeshPhysicalNodeMaterial}
  */
 export function lungTissueMaterial( source, { minY, maxY } ) {
 
-	const material = new MeshStandardNodeMaterial();
+	const material = new MeshPhysicalNodeMaterial();
 	material.name = `${source.name || 'poumon'} (tissu)`;
 	for ( const key of [ 'map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap' ] ) material[ key ] = source[ key ] ?? null;
 	if ( source.normalScale ) material.normalScale.copy( source.normalScale );
@@ -53,7 +53,14 @@ export function lungTissueMaterial( source, { minY, maxY } ) {
 	const cells = mx_worley_noise_float( positionLocal.mul( 95 ) );
 	const lobules = mix( float( 0.78 ), float( 1.04 ), smoothstep( 0.04, 0.3, cells ) );
 	const base = source.map ? texture( source.map ).rgb.mul( materialColor ) : materialColor;
-	material.colorNode = base.mul( lobules );
+	// Rose clair : la texture d'origine est éclaircie vers un rose de tissu sain (poumon aéré).
+	material.colorNode = mix( base, vec3( 1.0, 0.78, 0.78 ), 0.26 ).mul( lobules );
+	// Plèvre humide : léger vernis et reflet velouté (visibles grâce à l'éclairage d'environnement).
+	material.clearcoat = 0.35;
+	material.clearcoatRoughness = 0.3;
+	material.sheen = 0.55;
+	material.sheenColor.setHex( 0xffd4d4 );
+	material.sheenRoughness = 0.6;
 
 	// Translucidité Fresnel : bords plus transparents, centre presque opaque.
 	const fresnel = float( 1 ).sub( normalView.dot( positionViewDirection ).abs() ).pow( 2.5 );

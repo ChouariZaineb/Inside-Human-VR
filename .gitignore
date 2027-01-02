@@ -3,10 +3,12 @@ dist
 .vite
 *.log
 .DS_Store
- 
-certificates/ 
-*.p12 
-*.jks 
+
+certificates/
+certs/
+*.p12
+*.jks
+diagnostic-webxr*.json
 
 # Rapports des tests Playwright
 playwright-report/

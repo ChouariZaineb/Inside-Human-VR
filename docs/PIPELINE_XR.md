@@ -12,9 +12,9 @@ Chaque section renvoie au fichier qui implémente la formule.
 
 ```mermaid
 flowchart LR
-    A["WebXR Device API<br/>frame.getViewerPose()<br/>frame.getPose()"] --> B["Poses<br/>tête, 2 yeux, 2 manettes"]
+    A["WebXR Device API<br/>frame.getViewerPose()<br/>frame.getPose()"] --> B["Poses<br/>tête, vues et sources actives"]
     B --> C["Logique<br/>raycasting, saisie,<br/>téléportation, niveaux"]
-    C --> D["WebGPURenderer<br/>ArrayCamera : 2 vues<br/>en 1 passe (WGSL)"]
+    C --> D["WebGPURenderer<br/>ArrayCamera : une caméra par vue valide"]
     D --> E["Copie<br/>texImage2D + blitFramebuffer<br/>→ XRWebGLLayer"]
     E --> F["Casque"]
 ```
@@ -60,10 +60,11 @@ revient donc à modifier $M_P$ seulement : la tête et les mains suivent automat
 
 ---
 
-## 3. De la pose WebXR aux matrices de rendu (`XRPresenter._onFrame`)
+## 3. De la pose WebXR aux matrices de rendu (`XRPresenter._renderFrame`)
 
-À chaque image, `frame.getViewerPose(localFloor)` renvoie la pose de la tête $T_H$ et, pour chaque œil $i \in \{G, D\}$,
-une transformation $T_{E_i}$ et une matrice de projection $P_i$ (`view.transform.matrix`, `view.projectionMatrix`).
+Lorsqu'une pose est disponible, `frame.getViewerPose(referenceSpace)` renvoie la pose de la tête $T_H$ et la liste des vues actives.
+Chaque vue $i$ fournit une transformation $T_{E_i}$ et une projection WebGL $P_i^{GL}$.
+Après la mise à jour du jeu, le présentateur recalcule la matrice $M_P$ du joueur pour rendre les vues depuis la position courante.
 
 **Tête** (caméra principale, enfant de `player`) :
 
@@ -77,7 +78,10 @@ M_{\text{tête}} = M_P \cdot T_H
 M_{E_i} = M_P \cdot T_{E_i}, \qquad V_i = M_{E_i}^{-1}
 ```
 
-**Projection d'un point** $\tilde{p}$ (coordonnées monde) vers l'écran de l'œil $i$ :
+**Projection d'un point.** Le présentateur convertit une fois la profondeur, de $[-1, 1]$ vers $[0, 1]$ après division par $w$.
+La matrice $C$ est l'identité avec une troisième ligne $(0, 0, 1/2, 1/2)$, d'où $P_i = C P_i^{GL}$ et $z' = (z+w)/2$.
+Le système de coordonnées WebGPU est fixé sur la caméra pour conserver cette projection et ses décentrements asymétriques.
+Pour un point monde $\tilde{p}$ et la vue $i$ :
 
 ```math
 \tilde{c}_i = P_i \, V_i \, \tilde{p}
@@ -85,20 +89,20 @@ M_{E_i} = M_P \cdot T_{E_i}, \qquad V_i = M_{E_i}^{-1}
 n_i = \left( \frac{c_x}{c_w}, \frac{c_y}{c_w}, \frac{c_z}{c_w} \right) \quad \text{(coordonnées normalisées, NDC)}
 ```
 
-**Viewport** : `layer.getViewport(view)` donne le rectangle $(x_i, y_i, w_i, h_i)$ de l'œil dans l'image commune
-(œil gauche à gauche, œil droit à droite). Le pixel final est :
+**Viewport.** `layer.getViewport(view)` donne les coordonnées depuis le bas de l'image. Si $l,b,r,t$ sont les bords arrondis
+à l'entier inférieur et $H$ la hauteur du framebuffer, le rectangle converti vaut $x_i=l$, $y_i=H-t$, $w_i=r-l$ et $h_i=t-b$.
+Au niveau des coordonnées continues du viewport WebGPU, orienté vers le bas, la position vaut :
 
 ```math
-u = x_i + \frac{n_x + 1}{2} \, w_i, \qquad v = y_i + \frac{n_y + 1}{2} \, h_i
+u = x_i + \frac{n_x + 1}{2} \, w_i, \qquad v = y_i + \frac{1 - n_y}{2} \, h_i
 ```
 
-**Une seule passe pour les deux yeux** : l'`ArrayCamera` contient les deux sous-caméras $(P_i, V_i, \text{viewport}_i)$.
-Le `WebGPURenderer` parcourt la scène une fois et dessine chaque objet visible dans les deux viewports :
-le coût de préparation (tri, culling, liaison des ressources) est payé une fois au lieu de deux.
+Le `WebGPURenderer` reçoit l'`ArrayCamera` en un appel à `render` et dessine les vues dans leurs rectangles.
+L'`ArrayCamera` est redimensionnée aux vues valides de l'image. Une projection ou une pose devenue caduque est ainsi écartée.
+[Implémentation et réglages de Three.js r187](WEBXR_DEVICE_API.md#rendu-stéréoscopique).
 
-**Élimination hors champ (frustum culling)** : chaque œil a son tronc de vision, défini par les 6 plans tirés des lignes de
-$P_i V_i$. Un objet de sphère englobante (centre $c$, rayon $r$) est éliminé pour l'œil $i$ si, pour un des plans
-$(\vec{n}_k, d_k)$ :
+Le frustum de chaque œil se déduit des six plans définis par $P_i V_i$. Pour situer une sphère englobante
+de centre $c$ et de rayon $r$ hors du frustum, il suffit qu'un des plans $(\vec{n}_k, d_k)$ vérifie :
 
 ```math
 \vec{n}_k \cdot c + d_k < -r
@@ -135,8 +139,9 @@ du canvas devient la ligne :
 v' = H - 1 - v
 ```
 
-C'est ce que fait `UNPACK_FLIP_Y_WEBGL` au moment de `texImage2D`, avant le `blitFramebuffer` (copie pixel à pixel,
-sans aucun dessin WebGL).
+`UNPACK_FLIP_Y_WEBGL` applique cette transformation au moment de `texImage2D`. Le présentateur contrôle la complétude du
+framebuffer à chaque changement de cible ou de taille. Il copie ensuite la couleur avec `blitFramebuffer` et vérifie les
+erreurs WebGL. Le premier succès marque `firstframe`. Chaque succès émet `framesubmitted`.
 
 ---
 
@@ -150,7 +155,8 @@ Un rayon est une demi-droite :
 r(t) = o + t \, \vec{d}, \qquad t \ge 0, \quad \lVert \vec{d} \rVert = 1
 ```
 
-- **En VR** (manette $k$, matrice monde $M_{C_k}$ donnée par `frame.getPose(targetRaySpace)`, puis multipliée par $M_P$) :
+- **En VR**, le survol utilise `getPose(targetRaySpace)` du callback d’image. Une sélection ou une saisie utilise la pose de
+  `XRInputSourceEvent.frame`. Dans les deux cas, $M_{C_k}$ s'obtient en composant la pose de la source avec $M_P$.
 
 ```math
 o = M_{C_k} \, (0, 0, 0, 1)^T, \qquad \vec{d} = \frac{M_{C_k} \, (0, 0, -1, 0)^T}{\lVert M_{C_k} \, (0, 0, -1, 0)^T \rVert}
@@ -226,6 +232,9 @@ L' = M_H^{-1} \, M_{\text{monde}}(o)
 C'est ce que calcule `holder.attach(objet)`. Ensuite, comme $L'$ est constante, l'objet suit la main : $M_{\text{monde}} = M_H L'$.
 Au lâcher, on revient au parent d'origine avec $L = M_\Pi^{-1} \, M_{\text{monde}}(o)$ : l'objet reste exactement où on l'a lâché.
 
+La saisie réserve l’objet pour un seul pointeur. Une annulation rétablit le parent et la matrice locale enregistrés avant
+la saisie. L’objet reprend ainsi sa place précédente sans déclencher la vérification d’un dépôt.
+
 ---
 
 ## 8. Déplacements
@@ -243,11 +252,19 @@ p_P \leftarrow p_P + \begin{pmatrix} q_x - h_x \\ 0 \\ q_z - h_z \end{pmatrix}
 
 La hauteur n'est pas corrigée : elle reste celle de l'utilisateur réel (`local-floor`).
 
-**Fondu au noir** : une sphère noire collée à la caméra a une opacité $\alpha(t)$ sur deux phases de durée $\tau = 0{,}15$ s :
+**Fondu au noir.** Une sphère noire autour de la caméra monte de $0$ à $1$ sur $\tau = 0{,}15$ s. En VR, elle reste opaque
+jusqu’à ce qu’une image noire soit soumise. Le déplacement s’effectue lors de la mise à jour suivante, puis l’opacité
+redescend sur la même durée. Si $t_m$ est le temps de déplacement, l’enveloppe idéale vaut :
 
 ```math
-\alpha(t) = \begin{cases} t / \tau & 0 \le t < \tau \quad \text{(le saut a lieu à } t = \tau\text{)} \\ 2 - t / \tau & \tau \le t \le 2\tau \end{cases}
+\alpha(t) = \begin{cases}
+t / \tau & 0 \le t < \tau \\
+1 & \tau \le t \le t_m \\
+1 - (t-t_m) / \tau & t_m < t \le t_m + \tau
+\end{cases}
 ```
+
+Un changement de niveau ou une interruption annule le saut en attente et efface le fondu.
 
 ### 8.2 Rotation sur soi autour de la tête (`Manipulation.snapTurn`)
 
@@ -362,14 +379,14 @@ décrit une coque d'épaisseur $2 \times 0{,}55$ m autour de l'arc.
 
 | Choix | Effet |
 |---|---|
-| Deux yeux en **une passe** (`ArrayCamera`) | Préparation de la scène faite une fois pour les deux vues |
+| Un appel Three.js à `render` avec une `ArrayCamera` | Les vues actives sont dessinées dans leurs rectangles du même canvas |
 | **Instanciation** (`InstancedMesh`, Yessmine) | Des centaines de globules rouges en un seul appel de dessin |
 | **Sphère englobante** avant les triangles (§ 6.2) | Raycasting en $O(N)$ pour les objets non visés |
 | **Un seul niveau en mémoire** (`LevelManager`) | Géométries et matériaux libérés à chaque changement (`dispose`) |
-| **Culling par œil** (§ 3) | Les objets hors champ ne sont pas dessinés |
 | $\Delta t$ borné (§ 10) | Animations stables, même après une pause |
 
-Objectif : 72 images/s minimum en VR (cahier des charges, ENF-01). La console affiche le compteur d'images/s en développement.
+Le cahier des charges fixe un objectif de 72 images/s en VR (ENF-01). Le panneau facultatif affiche la cadence des callbacks
+XR et le temps CPU du transfert. La cadence et le confort du compositeur restent à vérifier sur casque. [Diagnostics](WEBXR_DEVICE_API.md#panneau-facultatif-et-export-json).
 
 ---
 
